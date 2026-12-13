@@ -62,6 +62,12 @@ export class Stage {
   private options: StageOptions = { intensity: 1, cameraMotion: true, shake: true, quality: 'high', coordinates: true, hints: true };
   private queue: Promise<unknown> = Promise.resolve();
   private waiting = 0;
+  /** Scenes running or in line. */
+  private pending = 0;
+  /** The final scene leaves the board as it wants. */
+  private ended = false;
+  /** A piece is waiting for a choice of the player: it stays where it was dropped. */
+  choosing = false;
   private last = 0;
   private size = { width: 0, height: 0 };
   private ratio = 1;
@@ -150,10 +156,12 @@ export class Stage {
   private enqueue<T>(job: () => Promise<T>, patient = false): Promise<T> {
     const weight = patient ? 0 : 1;
     this.waiting += weight;
+    this.pending++;
     this.timeline.hurry = this.waiting > 1 ? 7 : 1;
     const run = this.queue.then(async () => {
       try { return await job(); } finally {
         this.waiting -= weight;
+        this.pending--;
         this.timeline.hurry = this.waiting > 1 ? 7 : 1;
       }
     });
@@ -219,6 +227,7 @@ export class Stage {
     return this.enqueue(async () => {
       this.wear(wear);
       this.scene = 'game';
+      this.ended = false;
       this.input.cancel();
       this.erase();
       this.input.rules = rules;
@@ -258,6 +267,7 @@ export class Stage {
     this.showing++;
     return this.enqueue(async () => {
       this.input.cancel();
+      this.ended = false;
       if (flipped !== this.orientation.flipped) {
         this.board.clear();
         this.orient(flipped);
@@ -276,6 +286,7 @@ export class Stage {
       // Someone clicking through the list only needs to see the last one chosen.
       if (id !== this.showing) return;
       this.input.cancel();
+      this.ended = false;
       await this.director.reconcile(snapshot, null);
       if (id === this.showing) await this.director.move(r, false);
     });
@@ -290,7 +301,7 @@ export class Stage {
   finale(o: Outcome, last?: MoveRecord) {
     this.input.cancel();
     this.erase();
-    return this.enqueue(() => this.director.finale(o, last));
+    return this.enqueue(() => { this.ended = true; return this.director.finale(o, last); });
   }
   brilliant(sq: Square) { return this.director.brilliant(sq); }
 
@@ -326,6 +337,7 @@ export class Stage {
     }
     this.input.update(real);
     this.director.update();
+    if (this.scene === 'game' && !this.pending && !this.ended && !this.choosing) this.director.tidy(this.input.held);
     this.climate.update(dt, lights, pipeline.grade);
     pipeline.grade.exposure *= this.director.unboxing.shutter;
     this.board.labelLight = this.climate.level;

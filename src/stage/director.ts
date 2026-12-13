@@ -53,7 +53,7 @@ export class Director {
     this.corona?.end();
     this.corona = null;
     fx.clear(); lights.clear(); board.clear(); pieces.clear();
-    this.at.clear(); this.shocks.clear();
+    this.at.clear(); this.shocks.clear(); this.strays.clear();
     pipeline.invert.amount = 0;
     timeline.scale = 1;
   }
@@ -507,6 +507,27 @@ export class Director {
     const s = { at, radius: 0, force };
     this.shocks.add(s);
     void this.s.timeline.tween(0.55 + reach * 0.25, (k) => { s.radius = reach * k; s.force = force * (1 - k); }, ease.outQuad).then(() => this.shocks.delete(s));
+  }
+
+  private readonly strays = new Map<PieceView, { x: number; y: number; since: number }>();
+  /** How many pieces had to be brought back by `tidy`; anything above zero points to a mistake elsewhere. */
+  rescued = 0;
+
+  /**
+   * A piece must never rest away from its square, or the player would see a board that is not the one being played.
+   * Called while no scene is running: whatever has been still and out of place for a moment goes home.
+   */
+  tidy(held: PieceView | null) {
+    const { now } = this.s.timeline;
+    for (const [sq, v] of this.at) {
+      const c = this.center(sq), was = this.strays.get(v);
+      if (v === held || (Math.hypot(v.x - c.x, v.y - c.y) < 1 && v.height < 1)) { if (was) this.strays.delete(v); continue; }
+      if (!was || was.x !== v.x || was.y !== v.y) { this.strays.set(v, { x: v.x, y: v.y, since: now }); continue; }
+      if (now - was.since < 0.4) continue;
+      this.strays.delete(v);
+      this.rescued++;
+      void this.glide(v, c, 0.2, 0);
+    }
   }
 
   update() {

@@ -372,6 +372,7 @@ export class App implements RoomHost {
   }
 
   private dropped = false;
+  private promoting: Square = 0;
   private boardArea = { x: 0, width: 0 };
 
   private attempt(s: Session, from: Square, to: Square, dropped: boolean) {
@@ -393,10 +394,9 @@ export class App implements RoomHost {
     const promotes = typeOf(game.position.board[from]) === PAWN && (rankOf(to) === 0 || rankOf(to) === 7);
     if (!promotes) return submit(0);
     this.closePromotion();
-    this.promotion = promotionPicker(color, this.stage.squareOnScreen(to), this.boardArea, (t) => { this.closePromotion(); submit(t); }, () => {
-      this.closePromotion();
-      this.stage.settle(from);
-    });
+    this.promotion = promotionPicker(color, this.stage.squareOnScreen(to), this.boardArea, (t) => { this.closePromotion(); submit(t); }, () => this.closePromotion());
+    this.promoting = from;
+    this.stage.choosing = true;
     this.root.append(this.promotion);
     // The click that opened the choice will still move the focus; wait for it to finish.
     requestAnimationFrame(() => this.promotion?.querySelector('button')!.focus({ preventScroll: true }));
@@ -440,7 +440,14 @@ export class App implements RoomHost {
 
   release() { this.closePromotion(); this.stage.input.cancel(); }
 
-  private closePromotion() { this.promotion?.remove(); this.promotion = null; }
+  /** Whatever closed the choice, the pawn does not stay in the air. If it was promoted, the move takes it from there. */
+  private closePromotion() {
+    if (!this.promotion) return;
+    this.promotion.remove();
+    this.promotion = null;
+    this.stage.choosing = false;
+    this.stage.settle(this.promoting);
+  }
 
   private onMove(s: Session, r: MoveRecord) {
     const { match, hud } = s;

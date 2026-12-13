@@ -3,6 +3,10 @@
 As mudanças de cada versão do Penumbra. O texto abaixo de cada versão é o que o jogador vê na janela de atualização do jogo.
 A versão em inglês fica em [CHANGELOG.md](CHANGELOG.md); toda versão precisa de texto nas duas.
 
+## [1.4.1] - 2026-12-13
+
+- Corrigidas peças que podiam ficar na casa errada em qualquer lance comum, não só depois de um xeque
+
 ## [1.4.0] - 2026-12-13
 
 - Clique em qualquer lance da lista para revê-lo no tabuleiro

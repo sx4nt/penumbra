@@ -40,6 +40,10 @@ export class BoardInput {
     canvas.addEventListener('pointermove', (e) => this.hover(e));
     canvas.addEventListener('pointerup', (e) => (this.pen ? this.penUp(e) : this.up(e)));
     canvas.addEventListener('pointercancel', () => this.cancel());
+    // The release of the button can get lost (another window in front, Alt+Tab): the piece in hand goes back to its square.
+    const lost = () => { if (this.drag || this.pen) this.cancel(); };
+    canvas.addEventListener('lostpointercapture', lost);
+    window.addEventListener('blur', lost);
     canvas.addEventListener('pointerleave', () => { if (!this.drag) this.board.setHint('hover', []); });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (this.drag) this.cancel(); });
   }
@@ -107,6 +111,8 @@ export class BoardInput {
   // ─── Pieces ────────────────────────────────────────────────────────────
 
   private down(e: PointerEvent) {
+    // Still holding a piece: its release never arrived, or this is a second finger.
+    if (this.drag) this.cancel();
     const sq = this.square(e);
     const drawn = !this.sketch.empty;
     this.sketch.clear();
@@ -128,6 +134,7 @@ export class BoardInput {
   }
 
   private hover(e: PointerEvent) {
+    if (this.drag && !e.buttons) this.cancel();
     if (this.pen) return this.penMove(e);
     const sq = this.square(e);
     const d = this.drag;
@@ -166,6 +173,9 @@ export class BoardInput {
     if (dropped && view) void this.director.glide(view, this.orientation.center(from), 0.2, 0).then(() => this.director.illegal(from));
     else this.director.illegal(from);
   }
+
+  /** The piece in the player's hand. */
+  get held() { return this.drag?.active ? this.drag.view : null; }
 
   update(dt: number) {
     const d = this.drag;

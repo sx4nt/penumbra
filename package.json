@@ -1,7 +1,7 @@
 {
   "name": "penumbra",
   "productName": "Penumbra",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "A chess game where color only appears when something happens",
   "author": "Penumbra",

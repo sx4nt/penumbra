@@ -256,6 +256,22 @@ const tests = {
     await puppet(); await tap('e2e4'); await plies(1); await page.waitForTimeout(700); await ply(0); await page.waitForTimeout(700);
     await rival('e7e5'); await plies(2); await faithful(); assert.equal((await seen()).ply, null, 'the answer of the opponent brings the present back'); await leaveMatch(); await page.waitForTimeout(300);
   },
+  async 'a piece never stays on the wrong square: lost release, second finger, interrupted promotion'() {
+    await page.reload(); await page.waitForSelector('.menu-list'); await page.waitForTimeout(900); await local(); await page.waitForTimeout(1500);
+    /** Pieces at rest away from their square, and how many the safeguard had to bring back. */
+    const astray = () => page.evaluate(() => { const { stage } = window.penumbra; return { off: [...stage.director.at].filter(([q, v]) => { const c = stage.orientation.center(q); return Math.hypot(v.x - c.x, v.y - c.y) > 1 || v.height > 1; }).map(([q]) => q), rescued: stage.director.rescued }; });
+    const hold = async (a, b) => { const p = await at(a), q = await at(b); await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(q.x, q.y, { steps: 4 }); await page.waitForTimeout(250); assert.deepEqual((await astray()).off, [index(a)], 'in the hand'); };
+    const home = async (why) => { await page.waitForTimeout(700); assert.deepEqual(await astray(), { off: [], rescued: 0 }, why); };
+    await hold('e2', 'e5'); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await home('another window took over'); await page.mouse.up();
+    await hold('e2', 'e5'); const d = await at('d2');
+    await page.evaluate(({ x, y }) => { const c = document.querySelector('canvas.stage'), e = (t, o) => c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: 7, bubbles: true, ...o })); c.setPointerCapture = () => {}; e('pointerdown', { buttons: 1 }); e('pointerup', {}); delete c.setPointerCapture; }, d); await home('another piece was chosen'); await page.mouse.up();
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    for (const u of ['a2a4', 'h7h5', 'a4a5', 'h5h4', 'a5a6', 'h4h3', 'a6b7', 'h3g2']) await move(u);
+    await page.waitForTimeout(900); await hold('b7', 'a8'); await page.mouse.up(); await page.locator('.promote').waitFor(); await page.waitForTimeout(900); assert.deepEqual((await astray()).off, [index('b7')], 'waits where it was dropped');
+    await page.evaluate(() => window.penumbra.app.release()); await home('the choice was interrupted');
+    await page.evaluate((q) => { window.penumbra.stage.director.at.get(q).place(0, 0); }, index('c2')); await page.waitForTimeout(1200); assert.deepEqual(await astray(), { off: [], rescued: 1 }, 'the safeguard');
+    await page.reload(); await page.waitForSelector('.menu-list'); await page.waitForTimeout(700);
+  },
   async 'sounds: all of them load, each event plays its own and the climax lands with the scene'() {
     const listen = () => page.evaluate(() => {
       const { audio } = window.penumbra.app, play = audio.play.bind(audio); window.heard = [];

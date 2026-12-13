@@ -3,6 +3,10 @@
 All notable changes to Penumbra. The text under each version is what players see in the game's update window, so write it for them.
 The Portuguese version lives in [CHANGELOG.pt-BR.md](CHANGELOG.pt-BR.md); both need an entry for every release.
 
+## [1.4.1] - 2026-12-13
+
+- Fixed pieces that could stay on the wrong square after any ordinary move, not only after a check
+
 ## [1.4.0] - 2026-12-13
 
 - Click any move in the list to see it again on the board
