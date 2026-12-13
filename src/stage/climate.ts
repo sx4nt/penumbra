@@ -17,6 +17,10 @@ export const MOODS = {
   /** While the king stays in check: tense, but readable. */
   tense: { ...REST, ambient: 0.72, key: 1.8, vignette: 0.72, tint: [0.05, -0.015, -0.015] },
   eclipse: { ...REST, ambient: 0.10, key: 0.16, desaturate: 0.35, vignette: 0.9, exposure: 1.1 },
+  /** The collection: dim, but every material can be read. */
+  showcase: { ...REST, ambient: 0.42, key: 2.3, vignette: 0.72 },
+  /** Opening a box: only its own lights count. */
+  unboxing: { ...REST, ambient: 0.07, key: 0, vignette: 0.95, exposure: 1.08 },
   aftermath: { ...REST, ambient: 0.34, key: 0.7, desaturate: 0.45, vignette: 0.8 },
   still: { ...REST, ambient: 0.62, key: 1.1, desaturate: 1, vignette: 0.7 },
 } satisfies Record<string, Mood>;

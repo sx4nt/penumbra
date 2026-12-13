@@ -74,10 +74,15 @@ async function walk() {
   await look('computer'); await page.getByRole('switch').click(); await look('computer-unrated'); await page.getByRole('switch').click(); await button('common.back'); await wait(300);
   await page.locator('.menu-list button', { hasText: t('menu.profile') }).click(); await look('profile');
   await button('profile.reset'); await look('profile-reset'); await button('common.cancel'); await wait(250); await button('common.done'); await wait(300);
-  await button('menu.network'); await look('network'); await page.getByRole('textbox', { name: t('lan.address') }).fill('abc'); await button('lan.join'); await look('network-error');
+  await page.locator('.menu-list button', { hasText: t('menu.collection') }).click(); await wait(900); await look('collection');
+  await page.getByRole('radio').nth(6).click(); await wait(300); await look('collection-locked');
+  if (await page.getByRole('button', { name: t('collection.open'), exact: true }).isEnabled()) { await button('collection.open'); await page.waitForSelector('.prize h1', { timeout: 15000 }); await wait(700); await look('prize'); await button('collection.keep'); await wait(900); }
+  await look('collection-empty'); await button('common.back'); await wait(500);
+  const mode = (k) => page.locator('.screen:not(.leave) .modes button', { hasText: t(k) }).click();
+  await button('menu.two'); await look('two-players'); await mode('two.network'); await look('network'); await page.getByRole('textbox', { name: t('lan.address') }).fill('abc'); await button('lan.join'); await look('network-error');
   await button('lan.open'); await look('host'); await button('lan.openYes'); await look('waiting'); await button('common.cancel'); await wait(250); await button('common.back'); await wait(300);
 
-  await button('menu.local'); await look('local'); await radio(t('times.m3.name')); await button('common.start'); await page.waitForFunction(() => window.penumbra.app.session); await wait(2300); await look('game');
+  await mode('two.local'); await look('local'); await radio(t('times.m3.name')); await button('common.start'); await page.waitForFunction(() => window.penumbra.app.session); await wait(2300); await look('game');
   await page.keyboard.press('Escape'); await look('pause'); await button('common.resign'); await look('resign'); await button('common.resign');
   await page.waitForSelector('.result h1', { timeout: 20000 }); await wait(1100); await look('result'); await button('result.view'); await look('game-over'); await page.keyboard.press('Escape'); await wait(700); await button('common.menu'); await wait(500);
 

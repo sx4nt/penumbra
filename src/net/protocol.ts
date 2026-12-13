@@ -1,9 +1,13 @@
 import type { EndReason, Outcome } from '../core/game';
 import type { Color, PieceType, Square } from '../core/types';
 import { t } from '../i18n';
+import { knownSkin, type SkinId } from '../skins/catalog';
 import type { TimeControl } from '../match/clock';
 
-/** Changes when two versions of the game stop understanding each other. */
+/**
+ * Changes when two versions of the game stop understanding each other. The skin did not need it:
+ * a version without skins ignores the field, and its absence means the original pieces.
+ */
 export const PROTOCOL = 1;
 
 export interface WireMove { ply: number; from: Square; to: Square; promo: PieceType | 0; left: number | null }
@@ -11,8 +15,8 @@ export interface WireMove { ply: number; from: Square; to: Square; promo: PieceT
 export interface Seat { token: string; game: number; plies: number; left: number | null }
 
 export type Message =
-  | { t: 'hello'; v: number; name: string; seat: Seat | null }
-  | { t: 'welcome'; name: string; token: string }
+  | { t: 'hello'; v: number; name: string; skin: SkinId; seat: Seat | null }
+  | { t: 'welcome'; name: string; skin: SkinId; token: string }
   | { t: 'refuse'; why: 'version' | 'busy' | 'gone' }
   | { t: 'start'; game: number; color: Color; time: TimeControl | null }
   | { t: 'resync'; plies: number; left: number | null }
@@ -48,9 +52,9 @@ export function parseMessage(raw: unknown): Message | null {
       if (!whole(m.v, 0, 1e6)) return null;
       const s = m.seat;
       if (s !== null && !(s && isText(s.token, 64) && whole(s.game, 1, 1e6) && whole(s.plies, 0, 1e5) && isLeft(s.left))) return null;
-      return { t: 'hello', v: m.v, name: cleanName(m.name), seat: s && { token: s.token, game: s.game, plies: s.plies, left: s.left } };
+      return { t: 'hello', v: m.v, name: cleanName(m.name), skin: knownSkin(m.skin), seat: s && { token: s.token, game: s.game, plies: s.plies, left: s.left } };
     }
-    case 'welcome': return isText(m.token, 64) ? { t: 'welcome', name: cleanName(m.name), token: m.token } : null;
+    case 'welcome': return isText(m.token, 64) ? { t: 'welcome', name: cleanName(m.name), skin: knownSkin(m.skin), token: m.token } : null;
     case 'refuse': return ['version', 'busy', 'gone'].includes(m.why) ? { t: 'refuse', why: m.why } : null;
     case 'start': {
       const time = parseTime(m.time);

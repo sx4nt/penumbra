@@ -3,6 +3,14 @@
 As mudanças de cada versão do Penumbra. O texto abaixo de cada versão é o que o jogador vê na janela de atualização do jogo.
 A versão em inglês fica em [CHANGELOG.md](CHANGELOG.md); toda versão precisa de texto nas duas.
 
+## [1.4.0] - 2026-12-13
+
+- Clique em qualquer lance da lista para revê-lo no tabuleiro
+- Doze skins novas para as peças, em caixas que você ganha jogando; em rede, seu adversário também vê a sua
+- Efeitos sonoros totalmente novos, feitos com gravações de pedra, madeira e metal, cada um com a sua função
+- O jogo em rede agora fica em Dois jogadores, ao lado do jogo no mesmo computador
+- Corrigidas peças que podiam aparecer na casa errada depois de um xeque
+
 ## [1.3.0] - 2026-12-13
 
 - Jogue em português ou em inglês e troque quando quiser nas Configurações

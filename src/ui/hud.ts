@@ -28,10 +28,11 @@ export class Hud {
   private readonly flipButton: HTMLButtonElement;
   private readonly menuButton: HTMLButtonElement;
   private readonly note = h('div', { class: 'notice', role: 'status' });
+  private readonly past = h('div', { class: 'notice past', role: 'status' });
 
   constructor(
     private readonly match: Match, private readonly seats: () => [Seat, Seat], bottom: Color,
-    actions: { undo(): void; flip(): void; pause(): void }, private readonly undoNote: (() => string) | null, private readonly onTick: () => void, private readonly menuLabel: 'pause' | 'menu' = 'pause',
+    private readonly actions: { undo(): void; flip(): void; pause(): void; view(ply: number, replay?: boolean): void }, private readonly undoNote: (() => string) | null, private readonly onTick: () => void, private readonly menuLabel: 'pause' | 'menu' = 'pause',
   ) {
     const plate = (c: Color) => {
       const clock = match.clock ? h('div', { class: 'clock', role: 'timer' }) : null;
@@ -47,7 +48,7 @@ export class Hud {
     this.flipButton = tool(actions.flip);
     this.menuButton = tool(actions.pause);
     this.el = h('div', { class: 'screen through' }, h('aside', { class: 'hud' },
-      this.plates[1].root, this.scroller, this.note, this.plates[0].root,
+      this.plates[1].root, this.scroller, this.past, this.note, this.plates[0].root,
       h('div', { class: 'tools' }, this.undoButton, this.flipButton, this.menuButton)));
     this.setBottom(bottom);
     this.undoAllowed = undoNote === null;
@@ -73,7 +74,7 @@ export class Hud {
     tool(this.flipButton, icon.flip, t('hud.flip'), 'F');
     if (this.finished) tool(this.menuButton, '', t('common.result'), 'Esc');
     else tool(this.menuButton, this.menuLabel === 'pause' ? icon.pause : icon.menu, t(`common.${this.menuLabel}`), 'Esc');
-    this.refresh();
+    this.review(this.viewing);
   }
   private finished = false;
 
@@ -81,6 +82,19 @@ export class Hud {
   setBottom(c: Color) {
     this.plates[c].root.style.order = '2';
     this.plates[other(c)].root.style.order = '0';
+  }
+
+  private viewing: number | null = null;
+
+  /** Says which moment of the game is on the board; `null` is the game itself. */
+  review(ply: number | null) {
+    this.viewing = ply;
+    const r = ply ? this.match.game.records[ply - 1] : undefined;
+    this.past.replaceChildren(...(ply === null ? [] : [
+      r ? h('p', {}, t('hud.reviewing'), h('span', { class: 'ply', 'aria-label': r.san, html: `${Math.ceil(ply / 2)}${r.color ? '…' : '.'} ${figurine(r.san)}` })) : h('p', {}, t('hud.reviewingStart')),
+      h('button', { type: 'button', class: 'tool', onclick: () => this.actions.view(this.match.game.records.length), 'data-sound': 'click' }, t('hud.backToGame')),
+    ]));
+    this.refresh();
   }
 
   /** Message inside the panel, with buttons when it asks for an answer; empty makes it disappear. */
@@ -107,17 +121,23 @@ export class Hud {
     this.undoAllowed = undoAllowed;
     const { records } = this.match.game;
     this.undoButton.disabled = !undoAllowed || !this.match.canUndo;
+    const focused = [...this.list.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     this.list.replaceChildren();
     const latest = records[records.length - 1], fresh = latest !== this.newest;
     this.newest = latest;
+    const current = this.viewing ?? records.length;
     if (!records.length) this.list.append(h('p', { class: 'empty', style: 'grid-column:1/4' }, t('hud.empty')));
     for (let i = 0; i < records.length; i += 2) {
-      const ply = (r?: MoveRecord) => h('div', { class: 'cell' }, r ? h('span', {
-        class: `ply${r === latest ? (fresh ? ' last fresh' : ' last') : ''}${this.stars.has(r) && !this.grades.has(r) ? ' star' : ''}`, 'aria-label': this.grades.has(r) ? t('hud.graded', { move: r.san, grade: t(`grades.${this.grades.get(r)!}.name`) }) : r.san, html: figurine(r.san),
+      const ply = (r?: MoveRecord) => h('div', { class: 'cell' }, r ? h('button', {
+        type: 'button', tabindex: r.ply === current ? 0 : -1, 'aria-current': r.ply === current, onclick: () => this.actions.view(r.ply, true),
+        class: `ply${r.ply === current ? (fresh && this.viewing === null ? ' last fresh' : ' last') : ''}${this.stars.has(r) && !this.grades.has(r) ? ' star' : ''}`, 'aria-label': this.grades.has(r) ? t('hud.graded', { move: r.san, grade: t(`grades.${this.grades.get(r)!}.name`) }) : r.san, html: figurine(r.san),
       }) : null, r && this.grades.has(r) ? badge(this.grades.get(r)!) : null);
       this.list.append(h('li', {}, h('span', { class: 'n' }, String(i / 2 + 1)), ply(records[i]), ply(records[i + 1])));
     }
-    this.scroller.scrollTop = this.scroller.scrollHeight;
+    const buttons = this.list.querySelectorAll('button');
+    if (this.viewing === null) this.scroller.scrollTop = this.scroller.scrollHeight;
+    else (buttons[this.viewing - 1] ?? this.list).scrollIntoView({ block: 'nearest' });
+    if (focused >= 0) (buttons[current - 1] ?? buttons[0])?.focus({ preventScroll: true });
 
     const loot = [capturedBy(records, 0), capturedBy(records, 1)];
     const promoted = (c: Color) => records.filter((r) => r.color === c && r.promotion).reduce((n, r) => n + WORTH[r.promotion] - 1, 0);

@@ -3,6 +3,14 @@
 All notable changes to Penumbra. The text under each version is what players see in the game's update window, so write it for them.
 The Portuguese version lives in [CHANGELOG.pt-BR.md](CHANGELOG.pt-BR.md); both need an entry for every release.
 
+## [1.4.0] - 2026-12-13
+
+- Click any move in the list to see it again on the board
+- Twelve new piece skins, found in boxes you earn by playing; in network games your opponent sees yours too
+- All new sound effects, made from recordings of stone, wood and metal, each with its own role
+- Network games now live under Two players, next to playing on the same computer
+- Fixed pieces that could be drawn on the wrong square after a check
+
 ## [1.3.0] - 2026-12-13
 
 - Play in English or Brazilian Portuguese, and switch at any time in Settings

@@ -20,7 +20,7 @@ const MARKS: [string, Mark][] = [
   [`<circle cx="50" cy="50" r="38" fill="none" stroke="${OWN}" stroke-width="7"/>`, 'ring'],
 ];
 
-const KEYS = ['drag', 'right', 'empty', 'ahead', 'undo', 'flip', 'esc', 'full'] as const;
+const KEYS = ['drag', 'right', 'empty', 'ahead', 'history', 'undo', 'flip', 'esc', 'full'] as const;
 
 /** `grades`: is the indicator on? Whoever opens the guide because of it needs to know where to turn it on. */
 export function manualSheet(grades: boolean, close: () => void) {

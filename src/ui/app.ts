@@ -11,19 +11,22 @@ import type { TimeControl } from '../match/clock';
 import type { Link } from '../net/duel';
 import { newProfile, parseProfile, rate, type RatedGame } from '../rating/elo';
 import { parseSettings } from '../settings';
-import type { Stage } from '../stage/stage';
+import { DEFAULT_SKIN, type SkinId } from '../skins/catalog';
+import { BOX_PRICE, MIN_PLIES, earn, openBox, parseCollection } from '../skins/collection';
+import type { Stage, Wear } from '../stage/stage';
 import { BadgeLayer, GRADES } from './badges';
 import { Hud, type Seat } from './hud';
 import { manualSheet } from './manual';
 import { Room, type RoomHost } from './room';
 import { Updates, type UpdateLink } from './updates';
-import { computerScreen, confirmSheet, localScreen, menuScreen, pauseSheet, profileSheet, promotionPicker, resultScreen, settingsSheet, type MatchConfig } from './screens';
+import { Wardrobe, prizeSheet } from './wardrobe';
+import { computerScreen, confirmSheet, localScreen, twoPlayersScreen, menuScreen, pauseSheet, profileSheet, promotionPicker, resultScreen, settingsSheet, type MatchConfig } from './screens';
 
 /** Optional bridge to the Windows side; absent when running in a browser. */
 interface Shell { systemLanguage(): Promise<string>; updates: UpdateLink; quit(): void; setFullscreen(v: boolean): void; isFullscreen(): Promise<boolean>; onFullscreen(fn: (v: boolean) => void): void; lan: Link & { on(fn: (type: string, data: unknown) => void): void } }
 export const shell = (window as unknown as { shell?: Shell }).shell;
 
-const KEYS = { settings: 'penumbra.settings', profile: 'penumbra.profile', config: 'penumbra.config' };
+const KEYS = { settings: 'penumbra.settings', profile: 'penumbra.profile', config: 'penumbra.config', collection: 'penumbra.collection' };
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 interface Session {
@@ -32,6 +35,8 @@ interface Session {
   settled: Promise<unknown>; verdict: Promise<unknown>;
   /** Grows with every move or undo: used to discard late answers. */
   moves: number;
+  /** How many moves the board is showing while the person looks back; `null` is the game itself. */
+  viewing: number | null;
   /** Opens the result again; exists once the final scene ends. */
   showResult?: () => void;
   /** The opponent is at another computer. */
@@ -48,12 +53,14 @@ interface Session {
 export class App implements RoomHost {
   private readonly settings = parseSettings(localStorage.getItem(KEYS.settings));
   private profile = parseProfile(localStorage.getItem(KEYS.profile));
+  private collection = parseCollection(localStorage.getItem(KEYS.collection));
   readonly config: MatchConfig;
   private readonly room: Room | null;
   private readonly judge = new Judge();
   /** A separate process: rating moves does not delay the computer's answer. */
   private readonly grader = new Judge();
   private readonly badges = new BadgeLayer();
+  private leavePrize: () => void = () => {};
   private session: Session | null = null;
   private screen: HTMLElement | null = null;
   private sheets: { el: HTMLElement; make: (close: () => void) => HTMLElement; close: () => void; focus: Element | null; locked: boolean }[] = [];
@@ -116,19 +123,21 @@ export class App implements RoomHost {
     if (focus) (el.querySelector<HTMLElement>('[aria-checked="true"]') ?? el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 
-  /** Opens a sheet on top; `close` runs when it leaves through Esc or its own button. */
-  open(make: (close: () => void) => HTMLElement, onClose: () => void = () => {}, locked = false) {
+  /** Opens a sheet on top; `close` runs when it leaves through Esc or its own button. `hushed`: something else is being heard. */
+  open(make: (close: () => void) => HTMLElement, onClose: () => void = () => {}, locked = false, hushed = false) {
     const entry = { el: null as unknown as HTMLElement, make, close: () => {}, focus: document.activeElement, locked };
     entry.close = () => {
       const i = this.sheets.indexOf(entry);
       if (i < 0) return;
       for (const s of this.sheets.splice(i)) this.retire(s.el);
+      if (!hushed) this.audio.play('close');
       this.cover();
       (entry.focus as HTMLElement | null)?.focus?.({ preventScroll: true });
       onClose();
     };
     entry.el = make(entry.close);
     this.sheets.push(entry);
+    if (!hushed) this.audio.play('open');
     this.cover();
     this.root.append(entry.el);
     entry.el.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
@@ -143,7 +152,7 @@ export class App implements RoomHost {
 
   menu() {
     this.endSession();
-    void this.stage.showMenu();
+    void this.stage.showMenu([this.skin, DEFAULT_SKIN]);
     this.layout();
     this.menuPanel();
   }
@@ -156,13 +165,22 @@ export class App implements RoomHost {
   private menuView() {
     return menuScreen(this.profile, {
       computer: () => this.show(computerScreen(this.config, this.profile, () => this.begin('computer'), () => this.menuPanel())),
-      local: () => this.show(localScreen(this.config, this.settings, () => this.saveSettings(), () => this.begin('local'), () => this.menuPanel())),
-      network: this.room && (() => this.room!.enter()),
+      two: () => this.twoPlayers(),
       profile: () => this.openProfile(),
+      collection: () => this.openCollection(),
       manual: () => this.openManual(),
       settings: () => this.openSettings(),
       quit: shell ? () => shell.quit() : null,
-    }, this.updates.notice());
+    }, this.collection.boxes, this.updates.notice());
+  }
+
+  twoPlayers() {
+    const { room } = this;
+    const local = (back: () => void) => this.show(localScreen(this.config, this.settings, () => this.saveSettings(), () => this.begin('local'), back));
+    // Outside the app there is no network to choose.
+    if (!room) return local(() => this.menuPanel());
+    room.close();
+    this.show(twoPlayersScreen({ local: () => local(() => this.twoPlayers()), network: () => room.enter(), back: () => this.menuPanel() }));
   }
 
   private openProfile() {
@@ -171,6 +189,43 @@ export class App implements RoomHost {
       this.saveProfile();
       this.menuPanel();
     }, no)), close));
+  }
+
+  // ─── Collection ────────────────────────────────────────────────────────
+
+  get skin() { return this.collection.worn; }
+  private saveCollection() { localStorage.setItem(KEYS.collection, JSON.stringify(this.collection)); }
+  private wear(id: SkinId) { this.collection = { ...this.collection, worn: id }; this.saveCollection(); }
+
+  private openCollection() {
+    const room: Wardrobe = new Wardrobe(this.collection, {
+      tryOn: (id) => void this.stage.tryOn(id),
+      wear: (id) => this.wear(id),
+      open: () => void this.openBox(room),
+      back: () => this.menu(),
+    });
+    void this.stage.showCollection(this.skin);
+    this.show(room.el);
+  }
+
+  private async openBox(room: Wardrobe) {
+    const opened = openBox(this.collection);
+    if (!opened) return;
+    const { skin } = opened;
+    // Saved before the show: closing the game halfway does not lose the prize.
+    this.collection = opened.collection;
+    this.saveCollection();
+    room.el.inert = true;
+    room.el.classList.add('away');
+    await this.stage.unbox(skin, new Promise<void>((leave) => { this.leavePrize = leave; }), () => {
+      this.open((close) => prizeSheet(skin, () => { this.wear(skin); close(); }, close), () => {
+        room.update(this.collection, skin);
+        this.leavePrize();
+      }, false, true);
+    });
+    room.el.inert = false;
+    room.el.classList.remove('away');
+    room.el.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
   }
 
   openManual() { this.open((close) => manualSheet(this.settings.grades, close)); }
@@ -238,32 +293,34 @@ export class App implements RoomHost {
     const source = (c: Color): MoveSource => (human === null || human === c ? new HumanSource() : new ComputerSource(config.level, pace));
     const seat = (c: Color): Seat => (human === null ? { name: t(c === WHITE ? 'common.white' : 'common.black'), note: '' }
       : c === human ? { name: t('common.you'), note: config.rated ? t('common.eloValue', { value: rating }) : t('hud.unrated') } : { name: t(`levels.${level.key}.name`), note: t('common.eloValue', { value: level.elo }) });
-    this.launch(s, [source(0), source(1)], () => [seat(0), seat(1)], config.rated ? () => t('hud.noUndoRated') : null);
+    this.launch(s, [source(0), source(1)], () => [seat(0), seat(1)], config.rated ? () => t('hud.noUndoRated') : null,
+      // Two people at one computer share its collection; the computer plays with the original pieces.
+      [human === 1 ? DEFAULT_SKIN : this.skin, human === 0 ? DEFAULT_SKIN : this.skin]);
   }
 
   /** Starts a game against someone at another computer. */
-  deal({ color, time, opponent }: { color: Color; time: TimeControl | null; opponent: string }) {
+  deal({ color, time, opponent, skin }: { color: Color; time: TimeControl | null; opponent: string; skin: SkinId }) {
     const s = this.blank({ ...this.config, mode: 'lan', time, rated: false }, color);
     const me = new HumanSource(), remote = new RemoteSource();
     const seats = (): [Seat, Seat] => {
       const you: Seat = { name: t('common.you'), note: '' }, them: Seat = { name: opponent, note: t('hud.network') };
       return color ? [them, you] : [you, them];
     };
-    this.launch(s, color ? [remote, me] : [me, remote], seats, () => t('hud.noUndoNetwork'));
+    this.launch(s, color ? [remote, me] : [me, remote], seats, () => t('hud.noUndoNetwork'), color ? [skin, this.skin] : [this.skin, skin]);
     return { match: s.match, remote, hud: s.hud, color };
   }
 
   private blank(config: MatchConfig, human: Color | null) {
-    return { config, human, flipped: human === 1, lan: config.mode === 'lan', settled: Promise.resolve(), verdict: Promise.resolve(), moves: 0, premove: null, options: null, grades: new Map() } as unknown as Session;
+    return { config, human, flipped: human === 1, lan: config.mode === 'lan', settled: Promise.resolve(), verdict: Promise.resolve(), moves: 0, viewing: null, premove: null, options: null, grades: new Map() } as unknown as Session;
   }
 
-  private launch(s: Session, sources: [MoveSource, MoveSource], seats: () => [Seat, Seat], undoNote: (() => string) | null) {
+  private launch(s: Session, sources: [MoveSource, MoveSource], seats: () => [Seat, Seat], undoNote: (() => string) | null, wear: Wear) {
     this.endSession();
     s.match = new Match(sources, s.config.time, {
       move: (r) => this.onMove(s, r), undo: () => this.onUndo(s), end: (o) => void this.onEnd(s, o),
     });
     s.hud = new Hud(s.match, seats, s.human ?? WHITE, {
-      undo: () => this.undo(), flip: () => this.flip(), pause: () => this.pause(),
+      undo: () => this.undo(), flip: () => this.flip(), pause: () => this.pause(), view: (ply, replay) => this.view(s, ply, replay),
     }, undoNote, () => this.audio.play('tick'), s.lan ? 'menu' : 'pause');
     if (s.human !== null) (sources[s.human] as HumanSource).ahead = () => this.takePremove(s);
     this.session = s;
@@ -275,8 +332,8 @@ export class App implements RoomHost {
       attempt: (from, to, dropped) => this.attempt(s, from, to, dropped),
       withdraw: () => this.withdraw(s),
       rival: (sq) => { const p = s.match.game.position.board[sq]; return p ? colorOf(p) !== (s.human ?? WHITE) : null; },
-      canSketch: () => this.session === s && !s.match.outcome,
-    });
+      canSketch: () => this.session === s && !s.match.outcome && s.viewing === null,
+    }, wear);
     s.settled = ready;
     void ready.then(() => { if (this.session === s) s.match.start(); });
   }
@@ -295,7 +352,7 @@ export class App implements RoomHost {
 
   private canGrab(s: Session, sq: Square) {
     const p = s.match.game.position.board[sq];
-    if (!this.active(s) || p === 0) return false;
+    if (!this.active(s) || p === 0 || s.viewing !== null) return false;
     if (this.awaiting(s)) return this.settings.premove && colorOf(p) === s.human;
     const source = s.match.sourceOf(s.match.turn);
     return source instanceof HumanSource && source.waiting && colorOf(p) === s.match.turn;
@@ -348,17 +405,21 @@ export class App implements RoomHost {
   // ─── Premove ───────────────────────────────────────────────────────────
 
   private plan(s: Session, p: NonNullable<Session['premove']>) {
-    const { board } = s.match.game.position;
     s.premove = p;
-    this.stage.showPlan({ from: p.from, to: p.to, ghost: board[p.to] ? 0 : p.promo ? makePiece(s.human!, p.promo) : board[p.from] });
-    this.audio.play('click');
+    this.showPlan(s);
+  }
+
+  private showPlan(s: Session) {
+    const { board } = s.match.game.position, p = s.viewing === null ? s.premove : null;
+    this.stage.showPlan(p && { from: p.from, to: p.to, ghost: board[p.to] ? 0 : p.promo ? makePiece(s.human!, p.promo) : board[p.from] });
   }
 
   private withdraw(s: Session) {
+    // A click on the board is the quickest way back from an earlier move.
+    if (s.viewing !== null) { this.view(s, s.match.game.records.length); return true; }
     if (!s.premove) return false;
     s.premove = null;
     this.stage.showPlan(null);
-    this.audio.play('back');
     return true;
   }
 
@@ -384,6 +445,7 @@ export class App implements RoomHost {
   private onMove(s: Session, r: MoveRecord) {
     const { match, hud } = s;
     const ordinal = ++s.moves;
+    if (s.viewing !== null) this.goLive(s, match.game.records.length - 1);
     const done = this.stage.playMove(r, this.dropped, this.early);
     this.dropped = this.early = false;
     // Only after the turn has truly passed is it known whether the piece in hand can still move.
@@ -401,6 +463,7 @@ export class App implements RoomHost {
         // If the game has already moved on or back, the moment has passed.
         if (this.session !== s || s.moves !== ordinal || match.game.last !== r) return;
         hud.star(r);
+        if (s.viewing !== null) return;
         await Promise.all([this.stage.brilliant(r.to), wait(900)]);
       });
     }
@@ -432,13 +495,15 @@ export class App implements RoomHost {
     const s = this.session;
     if (!s) return;
     s.hud.setGrades(this.grading ? s.grades : new Map());
-    const [last, previous] = s.match.game.records.slice(-2).reverse();
+    const { board } = this.shown(s);
+    const [last, previous] = s.match.game.records.slice(0, s.viewing ?? undefined).slice(-2).reverse();
     const own = this.grading && last ? s.grades.get(last) : undefined;
     const old = this.grading && previous ? s.grades.get(previous) : undefined;
     const list = own ? [{ sq: last.to, grade: own }] : [];
-    if (old && s.match.game.position.board[previous.to] && last.to !== previous.to) list.push({ sq: previous.to, grade: old });
-    this.badges.show(s.match.outcome ? [] : list);
-    this.stage.tint(own && !s.match.outcome ? [last.from, last.to] : [], own ? GRADES[own].color : null);
+    if (old && board[previous.to] && last.to !== previous.to) list.push({ sq: previous.to, grade: old });
+    const over = !!s.match.outcome && s.viewing === null;
+    this.badges.show(over ? [] : list);
+    this.stage.tint(own && !over ? [last.from, last.to] : [], own ? GRADES[own].color : null);
   }
 
   /** Position right before the last move. */
@@ -460,19 +525,58 @@ export class App implements RoomHost {
     return Math.min(1, heat + rush + Math.min(0.25, s.match.game.records.length / 200));
   }
 
-  private marks(s: Session) { const l = s.match.game.last; return l ? [l.from, l.to] : []; }
+  // ─── Looking back ──────────────────────────────────────────────────────
+
+  /** What the board shows after `plies` moves. */
+  private moment(s: Session, plies: number) {
+    const { game, outcome } = s.match, l = game.records[plies - 1];
+    const { board, turn } = game.at(plies);
+    return { board, turn: outcome && plies === game.records.length ? null : turn, marks: l ? [l.from, l.to] : [] };
+  }
+  private shown(s: Session) { return this.moment(s, s.viewing ?? s.match.game.records.length); }
+
+  /** Shows the game after `plies` moves; with `replay`, plays the last of them again. The clock does not stop. */
+  private view(s: Session, plies: number, replay = false) {
+    const { records } = s.match.game, n = Math.min(records.length, Math.max(0, plies)), live = n === records.length;
+    if (this.session !== s || !records.length || (live && s.viewing === null && !replay) || (n === s.viewing && !replay)) return;
+    // The final scene is still running; the result comes in right after it.
+    if (s.match.outcome && !s.showResult) return;
+    this.release();
+    this.stage.erase();
+    s.viewing = live ? null : n;
+    if (replay && n) void this.stage.review(s.match.game.at(n - 1).board, records[n - 1]);
+    else this.present(s);
+    this.showPlan(s);
+    s.hud.review(s.viewing);
+    this.showGrades();
+  }
+
+  private present(s: Session) {
+    const { board, turn, marks } = this.shown(s);
+    return this.stage.showPosition(board, turn, marks, s.flipped);
+  }
+
+  /** The game moved on while the person was looking back: the board returns to it. */
+  private goLive(s: Session, plies: number) {
+    s.viewing = null;
+    const { board, turn, marks } = this.moment(s, plies);
+    void this.stage.showPosition(board, turn, marks);
+    this.showPlan(s);
+    s.hud.review(null);
+  }
 
   private onUndo(s: Session) {
     s.moves++;
     s.premove = null;
+    s.viewing = null;
     this.stage.erase();
     this.closePromotion();
     this.judge.cancel();
     for (const r of s.grades.keys()) if (!s.match.game.records.includes(r)) s.grades.delete(r);
     this.showGrades();
     s.verdict = Promise.resolve();
-    s.settled = this.stage.showPosition(s.match.game.position.board, s.match.turn, this.marks(s));
-    s.hud.refresh();
+    s.settled = this.present(s);
+    s.hud.review(null);
   }
 
   private undo() { const s = this.session; if (s && !s.config.rated && !s.lan && this.active(s)) s.match.undo(); }
@@ -482,10 +586,9 @@ export class App implements RoomHost {
     if (!s || (to !== undefined && to === s.flipped)) return;
     s.flipped = to ?? !s.flipped;
     this.closePromotion();
-    const { game, outcome } = s.match;
-    if (outcome) return;
+    if (s.match.outcome) return;
     s.hud.setBottom(s.flipped ? 1 : WHITE);
-    void this.stage.showPosition(game.position.board, s.match.turn, this.marks(s), s.flipped);
+    void this.present(s);
   }
 
   private pause() {
@@ -525,12 +628,23 @@ export class App implements RoomHost {
     return this.profile.games[this.profile.games.length - 1];
   }
 
+  /** Points for a finished game; returns the sentence for the result screen. */
+  private reward(s: Session, o: Outcome): (() => string) | null {
+    if (s.human === null || (s.match.game.records.length < MIN_PLIES && o.reason !== 'checkmate')) return null;
+    const { collection, points, boxes } = earn(this.collection, o.winner === null ? 'draw' : o.winner === s.human ? 'win' : 'loss');
+    if (!points) return null;
+    this.collection = collection;
+    this.saveCollection();
+    return () => (boxes ? t('collection.rewardBox') : t('collection.reward', { points, total: collection.points, price: BOX_PRICE }));
+  }
+
   private async onEnd(s: Session, o: Outcome) {
     s.premove = null;
+    if (s.viewing !== null) this.goLive(s, s.match.game.records.length);
     this.closePromotion();
     this.judge.cancel();
     this.audio.tension = 0;
-    const rated = this.record(s, o);
+    const rated = this.record(s, o), reward = this.reward(s, o);
     s.hud.finish();
     this.showGrades();
     if (s.lan) {
@@ -542,10 +656,10 @@ export class App implements RoomHost {
     s.showResult = () => {
       const final = s.match.outcome!;
       this.open((close) => resultScreen({
-        ...final, human: s.human, rated, menu: () => this.menu(), peek: close,
+        ...final, human: s.human, rated, reward: reward?.(), menu: () => this.menu(), peek: close,
         ...(s.lan ? { text: this.room!.resultText(final), rematch: this.room!.rematch, again: () => this.room!.askRematch() }
           : { again: () => this.begin(s.human === null ? 'local' : 'computer') }),
-      }));
+      }), undefined, false, true);
     };
     s.showResult();
   }
@@ -566,7 +680,7 @@ export class App implements RoomHost {
 
   private applySettings() {
     const s = this.settings;
-    if (!s.premove && this.session) this.withdraw(this.session);
+    if (!s.premove && this.session?.premove) { this.session.premove = null; this.stage.showPlan(null); }
     this.showGrades();
     this.audio.configure(s);
     this.stage.configure({
@@ -591,8 +705,6 @@ export class App implements RoomHost {
 
   private listen() {
     const button = (e: Event) => (e.target as Element).closest?.<HTMLElement>('button:not(:disabled)');
-    let over: HTMLElement | null | undefined = null;
-    this.root.addEventListener('pointerover', (e) => { const b = button(e); if (b && b !== over) this.audio.hover(); over = b; });
     this.root.addEventListener('click', (e) => { const s = button(e)?.dataset.sound; if (s) this.audio.play(s as 'click'); }, true);
     window.addEventListener('keydown', (e) => {
       const key = e.key.toLowerCase();
@@ -603,11 +715,17 @@ export class App implements RoomHost {
           const top = this.sheets[this.sheets.length - 1];
           if (!top.locked) { this.audio.play('back'); top.close(); }
         }
+        else if (this.session && this.session.viewing !== null) this.view(this.session, Infinity);
         else if (this.session) this.pause();
-        else if (!this.screen?.classList.contains('menu')) { this.audio.play('back'); this.menuPanel(); }
+        // One step back, like the screen's own button.
+        else this.screen?.querySelector<HTMLElement>('[data-sound="back"]')?.click();
         return;
       }
-      if (this.sheets.length || this.promotion || !this.session || e.repeat) return;
+      if (this.sheets.length || this.promotion || !this.session) return;
+      const s = this.session, now = s.viewing ?? s.match.game.records.length;
+      const steps: Record<string, number> = { arrowleft: now - 1, arrowright: now + 1, home: 0, end: Infinity };
+      if (key in steps) { e.preventDefault(); return this.view(s, steps[key], key === 'arrowright' && s.viewing !== null); }
+      if (e.repeat) return;
       if (key === 'u' || (key === 'z' && e.ctrlKey)) this.undo();
       else if (key === 'f') this.flip();
     });

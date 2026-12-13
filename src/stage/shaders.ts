@@ -69,17 +69,125 @@ void main(){
   gl_Position = vec4((uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix*vec3(vWorld,1.)).xy, 0., 1.);
 }`;
 
+/** What skins are made of, in the order of `SURFACES`. `q` is the piece's own space, so the pattern travels with it. */
+const SURFACE = `
+vec2 cell(vec2 p, out float edge){
+  vec2 i = floor(p), f = fract(p), near = vec2(0.); float a = 9., b = 9.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec2 g = vec2(float(x),float(y)), o = vec2(hash(i+g), hash(i+g+41.7));
+    float d = length(g+o-f);
+    if(d < a){ b = a; a = d; near = i+g; } else if(d < b) b = d;
+  }
+  edge = b - a; return near;
+}
+void surface(vec2 q, inout vec3 base, inout vec3 n, inout float shine, inout vec3 emit){
+  float m = uMat.x, time = uMat.y, seed = uMat.w, k = uTone.a; vec3 tone = uTone.rgb;
+  float slope = 1. - n.z;
+  if(m < .5) return;
+  if(m < 1.5){            // stone: grain and flecks
+    float g = fbm(q*24.+seed);
+    base = mix(base*(.66+.68*g), tone, smoothstep(.52,.70,fbm(mat2(.8,.6,-.6,.8)*q*27.-seed))*k);
+    n.xy += (vec2(noise(q*66.), noise(q*66.+9.))-.5)*.26;
+  } else if(m < 2.5){     // wood: growth rings cut along the trunk
+    float w = fbm(vec2(q.x*4.+seed, q.y*1.3));
+    float r = sin((q.x*2.2 + w*2.4)*26.);
+    float pore = smoothstep(.55,.85,noise(vec2(q.x*190., q.y*9.+seed)));
+    base = mix(base, tone, clamp(smoothstep(-.5,1.,r)*.62 + pore*.45, 0., 1.)*k);
+    n.x += r*.05; shine *= .5 + .5*(1.-pore);
+  } else if(m < 3.5){     // brushed metal: the reflection of a room that is not there
+    float b = noise(vec2(q.x*7.+seed, q.y*230.)) + .5*noise(vec2(q.x*3., q.y*90.)) - .75;
+    n.y += b*.22;
+    float room = .5 + .5*sin(n.y*5.2 + n.x*2.6 + q.y*3.4 + .6);
+    base = mix(base*.45, tone, room*room*k); shine *= .75 + .7*b;
+  } else if(m < 4.5){     // marble: thin veins over clouds
+    vec2 p = q*3.1 + seed; p += (vec2(fbm(p*1.7), fbm(p*1.7+5.2))-.5)*1.5;
+    float v = abs(fbm(p*1.5)-.47), w = abs(fbm(p*3.4+11.)-.47);
+    float vein = (1.-smoothstep(.0,.030,v)) + .4*(1.-smoothstep(.0,.018,w));
+    base = mix(base*(.84+.3*fbm(p)), tone, clamp(vein,0.,1.)*k);
+  } else if(m < 5.5){     // ice: light trapped at the edges, fractures inside
+    float e; cell(q*5.5 + seed + fbm(q*7.)*.5, e);
+    float crack = 1.-smoothstep(.0,.05,e), deep = fbm(q*6.+seed);
+    base = mix(base*(.5+.8*deep), tone, (crack*.7 + smoothstep(.02,.45,slope)*.75)*k);
+    emit += tone*(smoothstep(.05,.6,slope)*.10 + crack*.05)*k;
+    n.xy += (vec2(noise(q*30.), noise(q*30.+7.))-.5)*.16;
+  } else if(m < 6.5){     // prism: the color depends on which way the facet looks
+    float h = n.x*.55 - n.y*.75 + q.y*.5 + q.x*.22 + seed*.1;
+    vec3 hue = .5 + .5*cos(6.2832*(h + vec3(0.,.33,.67)));
+    base = mix(base, tone*hue*1.5, k);
+    emit += tone*hue*smoothstep(.03,.3,slope)*.10*k;
+  } else if(m < 7.5){     // stained glass: panes held by lead
+    float e; vec2 id = cell(q*vec2(6.2,5.)+seed, e); float r = hash(id+seed);
+    vec3 pane = mix(tone, tone.gbr, step(.62,r)); pane = mix(pane, tone.brg, step(.84,r));
+    float glass = smoothstep(.04,.09,e);
+    base = mix(base, mix(base*.12, pane*(.35+.65*hash(id+3.))*(.4+base*1.6), glass), k);
+    emit += pane*glass*(.035+.05*r)*k; n.xy *= mix(1., .75, glass);
+  } else if(m < 8.5){     // magma: a crust that breathes over something hot
+    vec2 p = q*4.4 + seed; p += (vec2(fbm(p), fbm(p+3.7))-.5)*.9;
+    float e; cell(p, e);
+    float heat = .55 + .45*sin(time*.9 + fbm(p*.8)*9.);
+    float vein = (1.-smoothstep(.0,.085,e)), glow = (1.-smoothstep(.0,.34,e));
+    base *= (.6+.75*fbm(q*22.+seed)) * (1.-.8*vein*k);
+    emit += tone*(vein*(.45+.75*heat) + glow*glow*.16*heat)*k;
+    n.xy += (vec2(noise(q*40.), noise(q*40.+5.))-.5)*.3;
+  } else {                // stars: a night sky with a lit limb
+    float cloud = fbm(q*5.+seed+time*.015), far = 0.;
+    for(int i=0;i<2;i++){
+      float s = i==0 ? 22. : 41.; vec2 p = q*s + seed*float(i+1), c = floor(p);
+      float r = hash(c+float(i)*9.); vec2 o = vec2(hash(c+3.), hash(c+7.))*.6+.2;
+      far += step(.80,r)*(1.-smoothstep(.03,.16,length(fract(p)-o)))*(.45+.55*sin(time*(1.+r*2.)+r*60.));
+    }
+    base = mix(base*(.78+.44*cloud), base*(.4+1.5*cloud)+vec3(.010,.004,.026)*cloud, k);
+    emit += tone*max(far,0.)*.85*k + uRim.rgb*pow(smoothstep(.02,.62,slope),1.6)*.30;
+  }
+  n = normalize(n);
+}`;
+
+/**
+ * A halftone print. `uSkin` and `uTone` are the paper and the ink, in the order that makes the side pale or dark.
+ * The shading belongs to the print, so it ignores the lights of the stage; those fall on flat paper.
+ */
+const COLLAGE = `
+float collage(vec4 t, vec2 q, inout vec3 base, inout vec3 n){
+  bool dark = uSkin.g < uTone.g;
+  vec3 paper = dark ? uTone.rgb : uSkin.rgb, ink = dark ? uSkin.rgb : uTone.rgb;
+  float px = (fwidth(q.x)+fwidth(q.y))*.5, deep = (t.b-.5)*16., aa = max(px*110., .12);
+  vec2 nn = t.rg*2.-1.; vec3 m = vec3(nn, sqrt(max(0.,1.-dot(nn,nn))));
+  float lit = dot(m, normalize(vec3(-.62,-.42,.66)));
+  lit += (fbm(q*13.+uMat.w)-.5)*.30 + (noise(vec2(q.x*70.+q.y*30., q.y*9.))-.5)*.10;
+  float tone = dark ? smoothstep(.30,1.12,lit)*.80 : .50+.56*smoothstep(-.05,.72,lit);
+  vec2 g = mat2(.7071,.7071,-.7071,.7071)*q*25.; float w = clamp(px*25.*2.2, .05, .5);
+  float screen = .5+.25*(cos(6.2832*g.x)+cos(6.2832*g.y));
+  float dots = smoothstep(1.-tone-w, 1.-tone+w, screen)*smoothstep(0.,.06,tone);
+  vec3 print = mix(ink, paper, dots);
+  print = mix(ink, print, smoothstep(1.4-aa*.6, 1.4+aa*.6, deep + (noise(q*60.)-.5)*.5));
+  float margin = 1.-smoothstep(-aa, min(aa,.6), deep);
+  float fibre = .90+.16*fbm(q*34.+uMat.w) - .10*noise(q*130.);
+  base = mix(print, paper*1.08, margin)*fibre;
+  n = normalize(vec3((vec2(noise(q*36.+uMat.w), noise(q*36.+8.))-.5)*.10, 1.));
+  return margin;
+}
+/** A drawing made by hand, once for each side; the hollow parts burn like a candle when their turn comes. */
+vec3 drawing(vec4 t, vec2 q, inout vec3 base, inout vec3 n){
+  bool dark = uSkin.g < uTone.g;
+  float v = dark ? t.g : t.r;
+  base = (dark ? uTone.rgb : uSkin.rgb)*pow(v, 2.2)*1.1;
+  n = normalize(vec3((vec2(noise(q*36.+uMat.w), noise(q*36.+8.))-.5)*.08, 1.));
+  return vec3(1.,.42,.10)*1.5*t.b*max(uInner.r, max(uInner.g, uInner.b));
+}`;
+
 const PIECE_FRAG = `
 in vec2 vUV; in vec2 vWorld; in vec2 vTurn; in float vFade;
 out vec4 finalColor;
 uniform sampler2D uRelief;
 uniform vec4 uSkin;      // rgb = color, a = specular shine
 uniform vec4 uRim;       // rgb = rim light, a = opacity
+uniform vec4 uTone;      // rgb = second color of the surface, a = how present it is
+uniform vec4 uMat;       // surface, time, gloss, seed
 uniform vec3 uInner;     // light coming out of the cuts
 uniform vec4 uFlash;     // rgb = color, a = how much it covers the piece
 uniform vec4 uDissolve;  // rgb = edge color, a = 0 whole .. 1 dissolved
 uniform vec2 uBlur;      // blur offset in uv
-${LIGHTS}${NOISE}
+${LIGHTS}${NOISE}${SURFACE}${COLLAGE}
 void main(){
   vec4 t = texture(uRelief, vUV);
   if(dot(uBlur,uBlur) > 1e-6){
@@ -92,13 +200,17 @@ void main(){
   vec2 nn = (t.rg*2.-1.);
   nn = vec2(nn.x*vTurn.x - nn.y*vTurn.y, nn.x*vTurn.y + nn.y*vTurn.x);
   vec3 n = vec3(nn, sqrt(max(0., 1.-dot(nn,nn))));
+  vec3 base = uSkin.rgb, emit = vec3(0.); float shine = uSkin.a, slope = 1.-n.z;
+  float slit = t.b; vec3 glow = uInner*t.b;
+  if(uMat.x > 10.5){ glow = drawing(t, vUV, base, n); slit = 0.; slope = 0.; }
+  else if(uMat.x > 9.5){ glow = uInner*collage(t, vUV, base, n)*.30; slit = 0.; slope = 0.; }
+  else surface(vUV, base, n, shine, emit);
   vec3 diffuse, spec;
-  shade(vWorld, n, 18., diffuse, spec);
-  float slope = 1.-n.z;
-  vec3 c = uSkin.rgb*diffuse + spec*uSkin.a;
+  shade(vWorld, n, uMat.z, diffuse, spec);
+  vec3 c = base*diffuse + spec*shine + emit;
   c += uRim.rgb * smoothstep(.04,.5,slope) * (.35 + .65*clamp(-nn.y*1.4+.3,0.,1.)) * (uAmbient.g*2.2 + dot(diffuse,vec3(.12)));
-  c = mix(c, uSkin.rgb*.045, t.b);
-  c += uInner * t.b;
+  c = mix(c, uSkin.rgb*.045, slit);
+  c += glow;
   c = mix(c, uFlash.rgb, uFlash.a);
   if(uDissolve.a > 0.){
     float m = fbm(vUV*9.)*.75 + (1.-vUV.y)*.35;

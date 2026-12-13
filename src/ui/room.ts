@@ -5,24 +5,27 @@ import type { TimeControl } from '../match/clock';
 import type { Match, RemoteSource } from '../match/match';
 import { Duel, type JoinError, type Link } from '../net/duel';
 import { cleanName, parseFound, type WireMove } from '../net/protocol';
+import type { SkinId } from '../skins/catalog';
 import type { Hud } from './hud';
 import { createScreen, lanSheet, messageSheet, networkScreen, waitingScreen } from './lan-screens';
 import { confirmSheet, type MatchConfig } from './screens';
 
 /** The network game on screen. */
 export interface Table { match: Match; remote: RemoteSource; hud: Hud; color: Color }
-interface Deal { color: Color; time: TimeControl | null; opponent: string }
+interface Deal { color: Color; time: TimeControl | null; opponent: string; skin: SkinId }
 
 /** What the room needs from the rest of the game. */
 export interface RoomHost {
   readonly config: MatchConfig;
+  /** What the pieces of whoever is at this computer wear. */
+  readonly skin: SkinId;
   saveConfig(): void;
   show(el: HTMLElement, focus?: boolean): void;
   open(make: (close: () => void) => HTMLElement, onClose?: () => void, locked?: boolean): () => void;
   openSettings(): void;
   openManual(): void;
   menu(): void;
-  menuPanel(): void;
+  twoPlayers(): void;
   deal(g: Deal): Table;
   /** Lets go of the piece in hand and closes the promotion choice. */
   release(): void;
@@ -59,7 +62,7 @@ export class Room {
     this.close();
     this.lobby = networkScreen({
       name: localStorage.getItem(KEYS.name) ?? '', address: localStorage.getItem(KEYS.address) ?? '',
-      rename: (v) => localStorage.setItem(KEYS.name, v), join: (a) => this.join(a), create: () => this.prepare(), back: () => this.app.menuPanel(),
+      rename: (v) => localStorage.setItem(KEYS.name, v), join: (a) => this.join(a), create: () => this.prepare(), back: () => this.app.twoPlayers(),
     });
     this.app.show(this.lobby.el);
     this.link.find(true);
@@ -99,7 +102,7 @@ export class Room {
       draw: (state) => { if (state === 'declined') this.say(() => t('lan.drawDeclined', { name: this.opponent })); this.notice(); },
       rematch: () => this.app.refreshRematch(),
       lost: () => this.lost(), back: () => this.back(), gone: (why) => this.gone(why), failed: (why) => this.failed(why),
-    });
+    }, this.app.skin);
   }
 
   private failed(why: JoinError) { this.lobby?.status(t(`lan.error.${why}`)); if (this.lobby) this.link.find(true); }

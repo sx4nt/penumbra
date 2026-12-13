@@ -1,6 +1,7 @@
 import type { Outcome } from '../core/game';
 import { other, type Color } from '../core/types';
 import type { TimeControl } from '../match/clock';
+import { DEFAULT_SKIN, type SkinId } from '../skins/catalog';
 import { PROTOCOL, parseMessage, type Advert, type Message, type WireMove } from './protocol';
 
 /** What the Windows side offers to talk to the network. */
@@ -19,7 +20,7 @@ export type JoinError = 'address' | 'timeout' | 'refused' | 'unreachable' | 'sil
 
 export interface DuelEvents {
   /** Starts a game; `color` belongs to whoever is at this computer. */
-  start(g: { color: Color; time: TimeControl | null; opponent: string }): void;
+  start(g: { color: Color; time: TimeControl | null; opponent: string; skin: SkinId }): void;
   move(m: WireMove): void;
   end(o: Outcome): void;
   /** The time the opponent says they have, when coming back from a drop. */
@@ -42,6 +43,8 @@ const RETRY_MS = 1500;
  */
 export class Duel {
   opponent = '';
+  /** What the opponent's pieces wear; they told us when we met. */
+  opponentSkin: SkinId = DEFAULT_SKIN;
   color: Color = 0;
   /** Open requests, mine and the opponent's. */
   readonly mine = { draw: false, rematch: false };
@@ -59,7 +62,7 @@ export class Duel {
   private address = '';
   private terms: { side: Color | 'random'; time: TimeControl | null } | null = null;
 
-  constructor(private readonly link: Link, private readonly name: string, private readonly on: DuelEvents) {}
+  constructor(private readonly link: Link, private readonly name: string, private readonly on: DuelEvents, private readonly skin: SkinId = DEFAULT_SKIN) {}
 
   get isHost() { return this.terms !== null; }
   get connected() { return this.peer !== null; }
@@ -86,7 +89,7 @@ export class Duel {
 
   private hello() {
     const seat = this.token ? { token: this.token, game: this.game, plies: this.log.length, left: this.left() } : null;
-    this.send({ t: 'hello', v: PROTOCOL, name: this.name, seat });
+    this.send({ t: 'hello', v: PROTOCOL, name: this.name, skin: this.skin, seat });
   }
 
   private fail(why: JoinError) {
@@ -145,7 +148,7 @@ export class Duel {
   private begin(color: Color) {
     this.reset(this.game + 1, color);
     this.announce();
-    this.on.start({ color, time: this.terms!.time, opponent: this.opponent });
+    this.on.start({ color, time: this.terms!.time, opponent: this.opponent, skin: this.opponentSkin });
   }
 
   private announce() { this.send({ t: 'start', game: this.game, color: other(this.color), time: this.terms!.time }); }
@@ -228,8 +231,9 @@ export class Duel {
     if (this.phase !== 'waiting') return refuse('busy');
     this.peer = id;
     this.opponent = m.name;
+    this.opponentSkin = m.skin;
     this.link.advertise(null);
-    this.send({ t: 'welcome', name: this.name, token: this.token });
+    this.send({ t: 'welcome', name: this.name, skin: this.skin, token: this.token });
     const { side } = this.terms!;
     this.begin(side === 'random' ? (Math.random() < 0.5 ? 0 : 1) : side);
   }
@@ -249,6 +253,7 @@ export class Duel {
       case 'welcome':
         clearTimeout(this.timer);
         this.opponent = m.name;
+        this.opponentSkin = m.skin;
         this.token = m.token;
         return;
       case 'refuse':
@@ -256,7 +261,7 @@ export class Duel {
       case 'start':
         if (this.terms || !this.token) return this.finish('broken');
         this.reset(m.game, m.color);
-        return this.on.start({ color: m.color, time: m.time, opponent: this.opponent });
+        return this.on.start({ color: m.color, time: m.time, opponent: this.opponent, skin: this.opponentSkin });
       case 'resync':
         this.repeat(m.plies);
         this.repeatAsks();

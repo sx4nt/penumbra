@@ -7,7 +7,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 const REST: Shot = { x: 0, y: 0, zoom: 1, angle: 0 };
 
 /** Side, in world units, that must fit in the board area. */
-const FRAME = 876;
+export const FRAME = 876;
 
 /** Camera with inertia. It always rests on the whole board, straight. */
 export class Camera {

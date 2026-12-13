@@ -9,7 +9,11 @@
     "title": "The game couldn’t start",
     "text": "Penumbra needs a graphics card that supports WebGL 2. Update your graphics driver and try again."
   },
-  "menu": { "computer": "Play the computer", "local": "Two players", "network": "Network game", "profile": "Your ELO", "quit": "Quit" },
+  "menu": { "computer": "Play the computer", "two": "Two players", "profile": "Your ELO", "collection": "Collection", "box": "1 box", "boxes": "{{n}} boxes", "quit": "Quit" },
+  "two": {
+    "local": "Local", "localNote": "Both on the same computer.",
+    "network": "Network", "networkNote": "Each on their own computer, on the same network or through a VPN."
+  },
   "setup": {
     "difficulty": "Difficulty", "levelName": "{{name}}, ELO {{elo}}",
     "clock": "Clock", "minutes": "Minutes on the clock", "pieces": "Your pieces", "random": "Random",
@@ -39,8 +43,8 @@
   "hud": {
     "unrated": "Unrated", "network": "Network", "history": "Move history", "tool": "{{label}} ({{key}})",
     "undo": "Undo", "flip": "Flip", "noUndoRated": "Rated game: moves can’t be taken back", "noUndoNetwork": "Moves can’t be taken back in a network game",
-    "empty": "Moves show up here. To plan ahead, drag with the right mouse button to draw arrows on the board.",
-    "graded": "{{move}}, {{grade}}"
+    "empty": "Moves show up here; click one to see it again. To plan ahead, drag with the right mouse button to draw arrows on the board.",
+    "graded": "{{move}}, {{grade}}", "reviewing": "Reviewing", "reviewingStart": "Starting position", "backToGame": "Back to the game"
   },
   "pause": {
     "restart": "Restart", "agreeDraw": "Agree to a draw",
@@ -106,10 +110,26 @@
       "right": { "name": "Right-click", "text": "Cancels the premove or marks the square." },
       "empty": { "name": "Click an empty square", "text": "Erases arrows and circles. If there are none, cancels the premove." },
       "ahead": { "name": "Move on your opponent’s turn", "text": "Sets up your next move." },
+      "history": { "name": "Click a move in the history", "text": "Plays that move again. The arrow keys go one by one; a click on the board returns to the game." },
       "undo": { "name": "U", "text": "Takes back a move in unrated games." },
       "flip": { "name": "F", "text": "Flips the board." },
-      "esc": { "name": "Esc", "text": "Pauses, or closes the open window." },
+      "esc": { "name": "Esc", "text": "Pauses, closes the open window or returns to the game." },
       "full": { "name": "F11", "text": "Full screen." }
+    }
+  },
+  "collection": {
+    "skins": "Skins", "points": "Points toward the next box", "open": "Open box",
+    "none": "No boxes right now", "one": "1 box to open", "many": "{{n}} boxes to open", "complete": "Collection complete",
+    "progress": "{{points}} of {{price}} points toward the next box", "enough": "Your boxes already complete the collection.",
+    "how": "A win is worth {{win}} points, a draw {{draw}} and a loss {{loss}}, against the computer or over the network, in games of at least {{moves}} moves or ending in mate.",
+    "odds": "Odds for the next box: {{list}}. Never a repeat.", "shared": "In network games, your opponent sees your skin too.",
+    "worn": "In use", "locked": "Not yours yet. It may come in a box.", "tile": "{{name}}, {{rarity}}", "tileLocked": "{{name}}, {{rarity}}, not found yet",
+    "use": "Use it now", "keep": "Keep for later",
+    "reward": "+{{points}} points. Next box: {{total}} of {{price}}.", "rewardBox": "You earned a box. It’s in your Collection.",
+    "rarity": { "none": "Starter", "common": "Common", "rare": "Rare", "epic": "Epic", "legendary": "Legendary" },
+    "skin": {
+      "original": "Bone and graphite", "slate": "Slate", "terracotta": "Terracotta", "walnut": "Walnut", "brass": "Brass", "marble": "Marble",
+      "frost": "Frost", "prism": "Prism", "cathedral": "Cathedral", "collage": "Collage", "shades": "Shades", "magma": "Magma", "eclipse": "Eclipse"
     }
   },
   "lan": {
@@ -118,7 +138,7 @@
     "open": "Host a game", "openYes": "Host", "unrated": "Network games don’t affect your ELO.",
     "row": "{{side}}, {{clock}}", "sideRandom": "random colors", "sideWhite": "you play White", "sideBlack": "you play Black",
     "minutes": "{{n}} min", "noClock": "no clock", "otherVersion": "different version",
-    "waiting": "Waiting for your friend", "waitingText": "They choose “Network game” and join from the list. If your game isn’t there, give them one of these addresses:",
+    "waiting": "Waiting for your friend", "waitingText": "They choose “Two players”, then “Network”, and join from the list. If your game isn’t there, give them one of these addresses:",
     "noNetwork": "No network found. Connect to Wi-Fi, a cable or your VPN, then host the game again.",
     "firewall": "If Windows asks about the firewall, allow access on both private and public networks. Otherwise your friend can’t join.",
     "localNetwork": "Local network", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed",

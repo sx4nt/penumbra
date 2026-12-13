@@ -2,8 +2,9 @@ import { Container, WebGLRenderer } from 'pixi.js';
 import type { MoveRecord, Outcome } from '../core/game';
 import { Position } from '../core/position';
 import type { Color, Piece, Square } from '../core/types';
+import { DEFAULT_SKIN, SKINS, type SkinId } from '../skins/catalog';
 import { BoardView } from './board';
-import { Camera, type Rect } from './camera';
+import { Camera, FRAME, type Rect } from './camera';
 import { Climate, MOODS } from './climate';
 import { Director, type Cue } from './director';
 import { Effects } from './fx';
@@ -35,6 +36,10 @@ const QUALITY = {
 /** Position that serves as the menu's backdrop. */
 const MENU_FEN = 'r1b2rk1/pp3ppp/2n1pn2/q1bp4/2P5/P1N1PN2/1PQB1PPP/R3KB1R w KQ - 0 1';
 
+/** Collection: one of each piece, in both colors. */
+const SHOWCASE = '8/8/1kqrbnp1/1KQRBNP1/8/8/8/8 w - - 0 1';
+export type Wear = readonly [SkinId, SkinId];
+
 /** Front of the stage: the rest of the game only talks to this class. */
 export class Stage {
   readonly timeline = new Timeline();
@@ -52,7 +57,8 @@ export class Stage {
   private readonly pieces: PieceLayer;
   private readonly pipeline: Pipeline;
   readonly sketch: Sketch;
-  private scene: 'menu' | 'game' = 'menu';
+  private scene: 'menu' | 'game' | 'showcase' = 'menu';
+  private readonly library = new ReliefLibrary();
   private options: StageOptions = { intensity: 1, cameraMotion: true, shake: true, quality: 'high', coordinates: true, hints: true };
   private queue: Promise<unknown> = Promise.resolve();
   private waiting = 0;
@@ -76,9 +82,8 @@ export class Stage {
     this.pipeline = new Pipeline(renderer);
     this.fx = new Effects(timeline);
     this.board = new BoardView(lights.group, orientation);
-    const library = new ReliefLibrary();
-    for (const t of [1, 2, 3, 4, 5, 6] as const) library.get(t);
-    this.pieces = new PieceLayer(library, lights.group);
+    this.pieces = new PieceLayer(this.library, lights.group);
+    this.wear([DEFAULT_SKIN, DEFAULT_SKIN]);
     this.sketch = new Sketch(orientation, this.pieces);
     this.world.addChild(this.board.container, this.sketch.low, this.pieces.shadows, this.fx.low, this.pieces.bodies, this.sketch.high, this.fx.high);
     this.root.addChild(this.world);
@@ -156,8 +161,49 @@ export class Stage {
     return run;
   }
 
-  showMenu() {
+  /** Skins of each side from now on. The sculpting happens here, before anything moves. */
+  private wear(w: Wear) {
+    this.pieces.wear = w;
+    for (const skin of w) for (const t of [1, 2, 3, 4, 5, 6] as const) this.library.get(t, SKINS[skin].form);
+  }
+
+  /** The collection: every piece of a skin, under a light that wanders. */
+  showCollection(skin: SkinId) {
     return this.enqueue(async () => {
+      this.scene = 'showcase';
+      this.input.rules = null;
+      this.input.cancel();
+      this.erase();
+      this.orient(false);
+      this.wear([skin, skin]);
+      this.director.set(Position.fromFen(SHOWCASE).board, null);
+      this.climate.set(MOODS.showcase, 2);
+    });
+  }
+
+  /** Shows another skin in the collection. */
+  tryOn(skin: SkinId) {
+    const id = ++this.showing;
+    return this.enqueue(async () => {
+      if (id !== this.showing || this.scene !== 'showcase' || this.pieces.wear[0] === skin) return;
+      this.wear([skin, skin]);
+      await this.director.dress();
+    });
+  }
+
+  /** Opens a box and keeps the prize on show until `leave` settles. */
+  unbox(skin: SkinId, leave: Promise<unknown>, revealed: () => void) {
+    return this.enqueue(async () => {
+      this.wear([skin, skin]);
+      await this.director.unboxing.play(skin, leave, revealed);
+      this.director.set(Position.fromFen(SHOWCASE).board, null);
+      this.climate.set(MOODS.showcase); this.climate.cut();
+    });
+  }
+
+  showMenu(wear: Wear) {
+    return this.enqueue(async () => {
+      this.wear(wear);
       this.scene = 'menu';
       this.input.rules = null;
       this.input.cancel();
@@ -169,8 +215,9 @@ export class Stage {
     });
   }
 
-  startGame(board: ArrayLike<Piece>, turn: Color, flipped: boolean, rules: InputRules) {
+  startGame(board: ArrayLike<Piece>, turn: Color, flipped: boolean, rules: InputRules, wear: Wear = [DEFAULT_SKIN, DEFAULT_SKIN]) {
     return this.enqueue(async () => {
+      this.wear(wear);
       this.scene = 'game';
       this.input.cancel();
       this.erase();
@@ -208,6 +255,7 @@ export class Stage {
   /** Turns the board or goes back to an earlier position. */
   showPosition(board: ArrayLike<Piece>, turn: Color | null, marks: Square[], flipped = this.orientation.flipped) {
     const snapshot = Int8Array.from(board);
+    this.showing++;
     return this.enqueue(async () => {
       this.input.cancel();
       if (flipped !== this.orientation.flipped) {
@@ -216,6 +264,20 @@ export class Stage {
         await Promise.all([...this.director.at].map(([sq, v]) => this.director.glide(v, this.orientation.center(sq), 0.5, 40)));
       }
       await this.director.reconcile(snapshot, turn, marks);
+    });
+  }
+
+  private showing = 0;
+
+  /** Plays an earlier move again, starting from the board it was played on. */
+  review(before: ArrayLike<Piece>, r: MoveRecord) {
+    const snapshot = Int8Array.from(before), id = ++this.showing;
+    return this.enqueue(async () => {
+      // Someone clicking through the list only needs to see the last one chosen.
+      if (id !== this.showing) return;
+      this.input.cancel();
+      await this.director.reconcile(snapshot, null);
+      if (id === this.showing) await this.director.move(r, false);
     });
   }
 
@@ -246,7 +308,14 @@ export class Stage {
     const { camera, lights, pipeline, timeline } = this;
     const dt = timeline.advance(real);
     const now = timeline.now;
-    if (this.scene === 'menu') {
+    if (this.director.unboxing.open) {
+      // The box directs its own camera and lights.
+    } else if (this.scene === 'showcase') {
+      lights.key.x = -120 + Math.cos(now * 0.4) * 420; lights.key.y = -260 + Math.sin(now * 0.31) * 120; lights.key.z = 330; lights.key.reach = 1500;
+      // The six pieces fill the part of the window the panel leaves free, whatever its shape.
+      const { width, height } = this.size, scale = Math.min((width * 0.47) / 620, (Math.min(width, height) / FRAME) * 1.35);
+      camera.frame({ x: (-width * 0.255) / scale + Math.sin(now * 0.17) * 10, y: -60 + Math.cos(now * 0.21) * 8, zoom: (scale * FRAME) / Math.min(width, height), angle: Math.sin(now * 0.13) * 0.008 });
+    } else if (this.scene === 'menu') {
       // In the menu, the main light wanders low and the pieces move in and out of the penumbra.
       lights.key.x = -120 + Math.cos(now * 0.33) * 330; lights.key.y = 40 + Math.sin(now * 0.47) * 230; lights.key.z = 165; lights.key.reach = 900;
       camera.frame({ x: -190 + Math.sin(now * 0.13) * 26, y: 96 + Math.cos(now * 0.17) * 18, zoom: 2.05, angle: -0.2 + Math.sin(now * 0.11) * 0.015 });
@@ -258,6 +327,7 @@ export class Stage {
     this.input.update(real);
     this.director.update();
     this.climate.update(dt, lights, pipeline.grade);
+    pipeline.grade.exposure *= this.director.unboxing.shutter;
     this.board.labelLight = this.climate.level;
     this.board.update(dt);
     this.sketch.update(real);

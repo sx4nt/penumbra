@@ -112,6 +112,7 @@ export class BoardInput {
     this.sketch.clear();
     if (!this.rules || sq === null) return this.select(null);
     if (this.rules.canGrab(sq)) {
+      if (this.selected !== sq) this.director.picked(sq);
       const view = this.director.at.get(sq);
       // The scene bringing this piece here is still queued: it can be clicked, not dragged.
       if (!view) return this.select(this.selected === sq ? null : sq);

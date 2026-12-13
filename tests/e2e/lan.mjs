@@ -32,7 +32,7 @@ class Player {
   }
   button(name) { return this.page.locator('.screen:not(.leave):not(.covered)').getByRole('button', { name, exact: true }).last().click(); }
   async network() {
-    await this.button('Jogar em rede');
+    await this.button('Dois jogadores'); await this.page.locator('.modes button', { hasText: 'Em rede' }).click();
     await this.page.getByRole('textbox', { name: 'Seu nome' }).fill(this.name);
   }
   async create({ side, time }) {
@@ -49,6 +49,7 @@ class Player {
       return s && { human: s.human, sans: s.match.game.records.map((r) => r.san).join(' '), fen: s.match.game.position.toFen(), outcome: s.match.outcome, paused: s.match.isPaused, left: c && [c.remaining(0), c.remaining(1)] };
     });
   }
+  skins() { return this.page.evaluate(() => { const v = [...window.penumbra.stage.director.at.values()], of = (c) => [...new Set(v.filter((x) => x.piece >> 3 === c).map((x) => x.skin))]; return { white: of(0), black: of(1) }; }); }
   started(n = 0) { return this.page.waitForFunction((k) => { const s = window.penumbra.app.session; return s?.lan && s.match.game.records.length === k && !s.match.outcome && !s.match.isPaused; }, n, { timeout: 20000 }); }
   ready() { return this.page.waitForFunction(() => { const m = window.penumbra.app.session.match; return m.sourceOf(m.turn).waiting; }, null, { timeout: 15000 }); }
   async click(sq) {
@@ -98,6 +99,14 @@ const tests = {
   async 'ratings turned on in the settings (must not show up over the network)'() {
     await leo.button('Configurações'); await leo.page.getByRole('switch', { name: /Indicador de lances/ }).click(); await leo.button('Pronto'); await leo.page.waitForTimeout(300);
   },
+  async 'each one wears a skin of their own'() {
+    for (const [p, skin, name] of [[ana, 'frost', 'Geada'], [leo, 'shades', 'Vultos']]) {
+      await p.page.evaluate((id) => { localStorage.setItem('penumbra.collection', JSON.stringify({ owned: ['original', id], worn: 'original', boxes: 0, points: 0 })); }, skin);
+      await p.page.reload(); await p.page.waitForSelector('.menu-list'); await p.page.waitForTimeout(700);
+      await p.page.getByRole('button', { name: /^Coleção/ }).click(); await p.page.waitForTimeout(400);
+      await p.page.getByRole('radio', { name: new RegExp(`^${name},`) }).click(); await p.button('Voltar'); await p.page.waitForTimeout(500);
+    }
+  },
   async 'says so when the address is wrong or there is no game'() {
     await leo.network();
     await leo.address('abc'); await leo.page.getByText('Esse endereço não parece certo').waitFor();
@@ -111,6 +120,8 @@ const tests = {
     await row.click(); await both((p) => p.started());
     assert.equal((await ana.state()).human, 0); assert.equal((await leo.state()).human, 1);
     assert.equal(await leo.page.locator('.plate h3').first().textContent().then((t) => ['Ana', 'Você'].includes(t)), true);
+    await ana.ready(); await leo.page.waitForTimeout(1500);
+    assert.deepEqual(await both((p) => p.skins()), [{ white: ['frost'], black: ['shades'] }, { white: ['frost'], black: ['shades'] }], 'both screens show both skins');
   },
   async 'moves, en passant and clocks equal on both sides'() {
     await exchange(['e2e4', 'a7a6', 'e4e5', 'd7d5', 'e5d6', 'e7d6']);
@@ -142,7 +153,8 @@ const tests = {
   async 'rematch with colors swapped and checkmate'() {
     await leo.button('Revanche'); await ana.page.getByText('Leo quer revanche.').waitFor(); await ana.page.waitForTimeout(600); await ana.shot('revanche');
     await ana.button('Revanche'); await both((p) => p.started());
-    assert.equal((await leo.state()).human, 0);
+    assert.equal((await leo.state()).human, 0); await leo.page.waitForTimeout(2000);
+    assert.deepEqual(await both((p) => p.skins()), [{ white: ['shades'], black: ['frost'] }, { white: ['shades'], black: ['frost'] }], 'the skin follows its owner to the other color');
     await exchange(['f2f3', 'e7e5', 'g2g4', 'd8h4'], leo, ana);
     assert.deepEqual(await both((p) => p.result()), ['Vitória', 'Derrota']);
     await ana.page.waitForTimeout(500); await ana.button('Menu'); await leo.page.getByText('Ana não está mais na sala.').waitFor();

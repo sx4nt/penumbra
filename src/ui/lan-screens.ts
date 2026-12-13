@@ -27,7 +27,7 @@ export function networkScreen(o: { name: string; address: string; rename(v: stri
   };
   paint();
   const el = h('main', { class: 'screen wing through setup lan' }, ...stagger(
-    h('h2', {}, t('menu.network')),
+    h('h2', {}, t('two.network')),
     field(t('lan.name'), textField(t('lan.name'), { value: o.name, placeholder: t('common.player'), maxlength: 16, oninput: (e: Event) => o.rename((e.target as HTMLInputElement).value) })),
     field(t('lan.games'), games),
     field(t('lan.byAddress'), h('form', { class: 'inline', onsubmit: (e: Event) => { e.preventDefault(); if (!busy) o.join(address.value); } }, address, enter)),
@@ -46,7 +46,7 @@ export function createScreen(c: MatchConfig, open: () => void, back: () => void)
     h('h2', {}, t('lan.open')),
     sideField(c), timeField(c),
     h('small', {}, t('lan.unrated')),
-    h('div', { class: 'acts' }, act(t('lan.openYes'), open, 'main', 'start'), act(t('common.back'), back, '', 'back')),
+    h('div', { class: 'acts' }, act(t('lan.openYes'), open, 'main'), act(t('common.back'), back, '', 'back')),
   ));
 }
 

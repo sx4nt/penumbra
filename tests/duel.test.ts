@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { Outcome } from '../src/core/game';
 import { Duel, type Link } from '../src/net/duel';
+import type { SkinId } from '../src/skins/catalog';
 import { PROTOCOL, cleanName, parseFound, parseMessage } from '../src/net/protocol';
 
 /** A make-believe network: delivers late and loses what was on its way when the wire drops. */
@@ -33,20 +34,20 @@ class Side implements Link {
   stop() { for (const [id, w] of this.net.wires) if (w.a === this || w.b === this) this.drop(id); if (this.net.hostSide === this) this.net.hostSide = null; }
   find() {} advertise() {} awake() {}
 }
-function player(net: Net, name: string) {
+function player(net: Net, name: string, skin?: SkinId) {
   const log = { starts: [] as any[], moves: [] as string[], ends: [] as Outcome[], other: [] as string[] };
   const side = new Side(net);
   const duel = new Duel(side, name, {
     start: (g) => { log.starts.push(g); log.moves = []; }, move: (m) => log.moves.push(`${m.ply}:${m.from}-${m.to}`), end: (o) => log.ends.push(o),
     clock: (ms) => log.other.push(`clock ${ms}`), draw: (s) => log.other.push(`draw ${s}`), rematch: () => log.other.push('rematch'),
     lost: () => log.other.push('lost'), back: () => log.other.push('back'), gone: (w) => log.other.push(`gone ${w}`), failed: (w) => log.other.push(`failed ${w}`),
-  });
+  }, skin);
   side.duel = duel;
   return { duel, side, log, play: (n: number) => { const m = { from: n % 64, to: (n + 1) % 64, promo: 0 as const, left: null }; log.moves.push(`${n}:${m.from}-${m.to}`); duel.move(m); } };
 }
 const pass = (ms = 100) => vi.advanceTimersByTimeAsync(ms);
 async function table(side: 0 | 1 = 0) {
-  const net = new Net(), ana = player(net, 'Ana'), leo = player(net, 'Leo');
+  const net = new Net(), ana = player(net, 'Ana', 'frost'), leo = player(net, 'Leo', 'magma');
   await ana.duel.host(side, { baseMs: 60000, incrementMs: 0 });
   void leo.duel.join('1.1.1.1'); await pass();
   return { net, ana, leo };
@@ -56,10 +57,10 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('network duel', () => {
-  it('starts with opposite colors and exchanges moves', async () => {
+  it('starts with opposite colors, each seeing the skin of the other, and exchanges moves', async () => {
     const { ana, leo } = await table();
-    expect(ana.log.starts).toEqual([{ color: 0, opponent: 'Leo', time: { baseMs: 60000, incrementMs: 0 } }]);
-    expect(leo.log.starts).toEqual([{ color: 1, opponent: 'Ana', time: { baseMs: 60000, incrementMs: 0 } }]);
+    expect(ana.log.starts).toEqual([{ color: 0, opponent: 'Leo', skin: 'magma', time: { baseMs: 60000, incrementMs: 0 } }]);
+    expect(leo.log.starts).toEqual([{ color: 1, opponent: 'Ana', skin: 'frost', time: { baseMs: 60000, incrementMs: 0 } }]);
     ana.play(0); await pass(); leo.play(1); await pass();
     expect(ana.log.moves).toEqual(leo.log.moves); expect(ana.log.moves).toHaveLength(2);
   });

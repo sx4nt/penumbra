@@ -43,7 +43,7 @@ const move = async (u) => {
 const button = (name) => page.getByRole('button', { name, exact: true }).last().click();
 const started = () => page.waitForFunction(() => window.penumbra.app.session?.match.sourceOf(0).waiting, null, { timeout: 15000 });
 const local = async (time) => {
-  await button('Dois jogadores');
+  await button('Dois jogadores'); await page.locator('.modes button', { hasText: 'Local' }).click();
   if (time) await page.getByRole('radio', { name: time, exact: true }).click();
   await button('Começar'); await started();
 };
@@ -233,6 +233,71 @@ const tests = {
     await page.waitForTimeout(400); await menu();
     await button('Configurações'); await page.getByRole('switch', { name: /Indicador de lances/ }).click(); await button('Pronto'); await page.waitForTimeout(300);
   },
+  async 'a king that leaves check at any moment ends up where it moved'() {
+    await local();
+    for (const d of [500, 650, 750]) {
+      for (const u of ['e2e4', 'e7e5', 'f1c4', 'a7a6', 'c4f7']) await move(u);
+      await page.waitForTimeout(d); await move('e8f7'); await faithful();
+      for (let n = 5; n >= 0; n--) { await page.keyboard.press('u'); await plies(n); await page.waitForTimeout(350); }
+    }
+  },
+  async 'looking back: a click on the list shows that moment, and the game goes on from where it was'() {
+    const seen = () => page.evaluate(() => { const b = window.penumbra.stage.director.at; return { ply: window.penumbra.app.session.viewing, e4: b.get(28)?.piece ?? 0, d5: b.get(35)?.piece ?? 0, count: b.size }; });
+    const ply = (n) => page.locator('button.ply').nth(n).click();
+    for (const u of ['e2e4', 'd7d5', 'e4d5', 'd8d5']) await move(u);
+    await ply(1); await page.waitForTimeout(1300);
+    let v = await seen(); assert.deepEqual([v.e4, v.d5, v.count], [1, 9, 32], 'the board of move 2, with nothing captured yet');
+    assert.ok(await page.getByText('Revendo').isVisible()); assert.equal(await page.locator('button.ply[aria-current]').count(), 1);
+    await click('e4'); await click('e5'); await page.waitForTimeout(1500); assert.equal((await state()).plies, 4, 'nothing is played from the past');
+    await faithful();
+    await ply(0); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(1600);
+    v = await seen(); assert.deepEqual([v.d5, v.count], [1, 31]); await page.keyboard.press('Home'); await page.waitForTimeout(900); assert.equal((await seen()).count, 32);
+    await button('Voltar à partida'); await faithful(); await move('b1c3'); await faithful(); await leaveMatch(); await page.waitForTimeout(400);
+    await puppet(); await tap('e2e4'); await plies(1); await page.waitForTimeout(700); await ply(0); await page.waitForTimeout(700);
+    await rival('e7e5'); await plies(2); await faithful(); assert.equal((await seen()).ply, null, 'the answer of the opponent brings the present back'); await leaveMatch(); await page.waitForTimeout(300);
+  },
+  async 'sounds: all of them load, each event plays its own and the climax lands with the scene'() {
+    const listen = () => page.evaluate(() => {
+      const { audio } = window.penumbra.app, play = audio.play.bind(audio); window.heard = [];
+      audio.play = (name, o) => { window.heard.push([name, Math.round(performance.now()), o?.lead]); play(name, o); };
+    });
+    const fresh = async () => { await page.reload(); await page.waitForSelector('.menu-list'); await page.waitForTimeout(900); };
+    await fresh(); await listen();
+    const loaded = await page.evaluate(() => [...window.penumbra.app.audio.sounds.values()].map((b) => b.duration)); assert.equal(loaded.length, 40); assert.ok(loaded.every((d) => d > 0.1));
+    const heard = async () => { const l = await page.evaluate(() => window.heard.splice(0)); return Object.assign(l.map((x) => x[0]), { raw: l }); };
+    await local(); await page.waitForTimeout(2200); let h = await heard(); assert.equal(h.filter((x) => x === 'deal').length, 1);
+    const b = await page.locator('.hud .tool, .tool').first().boundingBox(); await page.mouse.move(b.x + 5, b.y + 5); await page.waitForTimeout(150); assert.deepEqual([...await heard()], [], 'hovering is silent');
+    const after = async (u, wait = 700) => { await page.waitForTimeout(1500); await heard(); await move(u); await page.waitForTimeout(wait); return heard(); };
+    assert.deepEqual([...await after('e2e4')], ['lift', 'move']); await move('e7e5'); await move('g1f3'); await move('b8c6'); await move('f1c4'); await move('g8f6');
+    assert.deepEqual([...await after('e1g1', 900)], ['lift', 'castle', 'rook']);
+    assert.deepEqual([...await after('f6e4', 1000)], ['lift', 'capture']);
+    h = await after('c4f7', 1200); assert.deepEqual([...h], ['lift', 'capture', 'check']); assert.ok(h.raw[2][2] > 0.05 && h.raw[2][2] < 0.6);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300); assert.deepEqual([...await heard()], ['open']); await page.keyboard.press('Escape'); await page.waitForTimeout(300); assert.deepEqual([...await heard()].sort(), ['back', 'close']);
+    await fresh(); await listen(); await local(); await page.waitForTimeout(1800);
+    for (const u of ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6']) { await move(u); await page.waitForTimeout(450); }
+    h = await after('h5f7', 4500); assert.deepEqual([...h], ['lift', 'capture', 'doom', 'mate', 'fall']);
+    const [,, doom, mate, fall] = h.raw; assert.ok(Math.abs((mate[1] - doom[1]) / 1000 - doom[2]) < 0.15, `the blow lands ${mate[1] - doom[1]} ms after the build-up, expected ${doom[2]} s`); assert.ok(fall[1] > mate[1] + 500);
+    await menu(); await fresh();
+  },
+  async 'boxes: the first one opens, the skin is worn in the game only by its owner and survives a restart'() {
+    // The games above may have earned points already.
+    await page.evaluate(() => localStorage.removeItem('penumbra.collection')); await page.reload(); await page.waitForSelector('.menu-list'); await page.waitForTimeout(700);
+    await page.getByRole('button', { name: /^Coleção/ }).click(); await page.waitForTimeout(900);
+    await page.getByRole('radio', { name: /^Magma,/ }).click(); await page.waitForTimeout(900);
+    assert.equal(await stored('penumbra.collection').then((c) => c?.worn ?? 'original'), 'original', 'a locked skin can be seen but not worn');
+    await button('Abrir caixa'); await page.waitForSelector('.prize h1', { timeout: 15000 }); await page.waitForTimeout(300);
+    let c = await stored('penumbra.collection'); assert.equal(c.owned.length, 2); assert.equal(c.boxes, 0);
+    const prize = c.owned[1]; await button('Usar agora'); await page.waitForTimeout(900);
+    assert.equal((await stored('penumbra.collection')).worn, prize); assert.ok(await page.getByRole('button', { name: 'Abrir caixa' }).isDisabled());
+    await button('Voltar'); await page.waitForSelector('.menu-list'); await page.waitForTimeout(400);
+    const skins = () => page.evaluate(() => { const v = [...window.penumbra.stage.director.at.values()]; return [0, 1].map((k) => [...new Set(v.filter((x) => x.piece >> 3 === k).map((x) => x.skin))].join()); });
+    await puppet(); assert.deepEqual(await skins(), [prize, 'original']);
+    for (const [a, b] of [['e2e4', 'e7e5'], ['d1h5', 'b8c6'], ['f1c4', 'g8f6']]) { const n = (await state()).plies; await tap(a); await plies(n + 1); await rival(b); await plies(n + 2); await page.waitForTimeout(500); }
+    await tap('h5f7'); assert.equal(await result(), 'Vitória'); await page.getByText('+3 pontos. Próxima caixa: 3 de 6.').waitFor();
+    await page.waitForTimeout(500); await menu(); assert.equal((await stored('penumbra.collection')).points, 3);
+    await app.close(); await open(); assert.equal((await stored('penumbra.collection')).worn, prize);
+    await puppet({ side: 'Pretas' }); assert.deepEqual(await skins(), ['original', prize]); await leaveMatch(); await page.waitForTimeout(400);
+  },
   async 'guide: opens from the menu and from the pause, explains every badge and returns to where it was'() {
     const open = async (n) => { await page.waitForTimeout(350); assert.equal(await page.locator('.manual .badge').count(), 8); assert.equal(await page.locator('.manual .tile').count(), 7); if (n) await page.getByText('Está desligado').waitFor(); };
     await button('Manual'); await open(true); await page.keyboard.press('Escape'); await page.waitForTimeout(300); assert.equal(await page.locator('.manual').count(), 0);
@@ -243,9 +308,9 @@ const tests = {
     await button('Configurações'); await page.getByRole('radio', { name: 'Suaves', exact: true }).click(); await button('Pronto');
     await app.close(); await open();
     assert.equal((await stored('penumbra.settings')).effects, 'soft'); assert.equal((await stored('penumbra.profile')).losses, 1);
-    await page.evaluate(() => { for (const k of ['settings', 'profile', 'config']) localStorage.setItem(`penumbra.${k}`, '{"level":99,"rating":'); });
+    await page.evaluate(() => { for (const k of ['settings', 'profile', 'config', 'collection']) localStorage.setItem(`penumbra.${k}`, '{"level":99,"rating":'); });
     await page.reload(); await page.waitForSelector('.menu-list');
-    assert.equal(await page.locator('.menu-list small').textContent(), '1000');
+    assert.equal(await page.locator('.menu-list small').first().textContent(), '1000');
   },
   async 'full screen'() {
     await page.keyboard.press('F11'); await page.waitForTimeout(900);
@@ -260,6 +325,8 @@ await open();
 for (const [name, run] of Object.entries(tests)) {
   try { await run(); console.log(`ok    ${name}`); } catch (e) {
     failed++; console.log(`FAIL  ${name}\n      ${e.stack?.split('\n').slice(0, 6).join('\n      ')}`);
+    // A covered, sleeping or busy screen draws few frames, and then every scene takes longer than the waits above.
+    console.log('      frames per second:', await page.evaluate(() => new Promise((r) => { let n = 0; const k = () => { n++; requestAnimationFrame(k); }; requestAnimationFrame(k); setTimeout(() => r(n / 2), 2000); })).catch(() => '?'));
     await page.screenshot({ path: join(profile, '..', 'penumbra-failure.png') }).catch(() => {});
     break;
   }

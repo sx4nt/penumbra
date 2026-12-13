@@ -5,7 +5,7 @@ import type { EndReason } from '../core/game';
 import type { TimeControl } from '../match/clock';
 import { PROVISIONAL_GAMES, played, stakes, type Profile, type RatedGame } from '../rating/elo';
 import type { Settings } from '../settings';
-import { pieceSvg } from '../stage/silhouettes';
+import { BOX, pieceSvg } from '../stage/silhouettes';
 import { choice, h, signed, slider, toggle } from './dom';
 
 export interface MatchConfig {
@@ -29,16 +29,16 @@ export const field = (title: string, ...body: HTMLElement[]) => h('div', { class
 
 // ─── Menu ────────────────────────────────────────────────────────────────
 
-export function menuScreen(p: Profile, go: { computer(): void; local(): void; network: (() => void) | null; profile(): void; manual(): void; settings(): void; quit: (() => void) | null }, notice: HTMLElement) {
+export function menuScreen(p: Profile, go: { computer(): void; two(): void; profile(): void; collection(): void; manual(): void; settings(): void; quit: (() => void) | null }, boxes: number, notice: HTMLElement) {
   const item = (label: string, onclick: () => void, note = '') =>
     h('button', { type: 'button', onclick, 'data-sound': 'click' }, label, note ? h('small', {}, note) : null);
   return h('main', { class: 'screen wing through menu' }, ...stagger(
     h('h1', { class: 'title', 'data-text': 'PENUMBRA' }, 'PENUMBRA'),
     h('nav', { class: 'menu-list' },
       item(t('menu.computer'), go.computer),
-      item(t('menu.local'), go.local),
-      go.network && item(t('menu.network'), go.network),
+      item(t('menu.two'), go.two),
       item(t('menu.profile'), go.profile, String(p.rating)),
+      item(t('menu.collection'), go.collection, boxes === 0 ? '' : boxes === 1 ? t('menu.box') : t('menu.boxes', { n: boxes })),
       item(t('common.manual'), go.manual),
       item(t('common.settings'), go.settings),
       go.quit && item(t('menu.quit'), go.quit)),
@@ -82,17 +82,29 @@ export function computerScreen(c: MatchConfig, p: Profile, start: () => void, ba
     h('div', { class: 'row' },
       sideField(c), timeField(c)),
     rated,
-    h('div', { class: 'acts' }, act(t('common.start'), start, 'main', 'start'), act(t('common.back'), back, '', 'back')),
+    h('div', { class: 'acts' }, act(t('common.start'), start, 'main'), act(t('common.back'), back, '', 'back')),
+  ));
+}
+
+/** Two players: on this computer or each on their own. */
+export function twoPlayersScreen(go: { local(): void; network(): void; back(): void }) {
+  const mode = (label: string, note: string, onclick: () => void) => h('button', { type: 'button', onclick, 'data-sound': 'click' }, label, h('small', {}, note));
+  return h('main', { class: 'screen wing through setup' }, ...stagger(
+    h('h2', {}, t('menu.two')),
+    h('nav', { class: 'menu-list modes' },
+      mode(t('two.local'), t('two.localNote'), go.local),
+      mode(t('two.network'), t('two.networkNote'), go.network)),
+    h('div', { class: 'acts' }, act(t('common.back'), go.back, '', 'back')),
   ));
 }
 
 export function localScreen(c: MatchConfig, s: Settings, save: () => void, start: () => void, back: () => void) {
   return h('main', { class: 'screen wing through setup' }, ...stagger(
-    h('h2', {}, t('menu.local')),
+    h('h2', {}, t('two.local')),
     timeField(c),
     toggle(t('setup.flip'), t('setup.flipNote'), s.autoFlip, (v) => { s.autoFlip = v; save(); }),
     h('small', {}, t('setup.localNote')),
-    h('div', { class: 'acts' }, act(t('common.start'), start, 'main', 'start'), act(t('common.back'), back, '', 'back')),
+    h('div', { class: 'acts' }, act(t('common.start'), start, 'main'), act(t('common.back'), back, '', 'back')),
   ));
 }
 
@@ -156,12 +168,12 @@ export function settingsSheet(s: Settings, fullscreen: { on: boolean; set(v: boo
 
 // ─── Result ──────────────────────────────────────────────────────────────
 
-export function resultScreen(o: { winner: Color | null; reason: EndReason; human: Color | null; rated: RatedGame | null; text?: string; rematch?: { note: string; enabled: boolean }; again(): void; menu(): void; peek(): void }) {
+export function resultScreen(o: { winner: Color | null; reason: EndReason; human: Color | null; rated: RatedGame | null; reward?: string; text?: string; rematch?: { note: string; enabled: boolean }; again(): void; menu(): void; peek(): void }) {
   const won = o.winner !== null && (o.human === null || o.winner === o.human);
   const title = t(o.winner === null ? 'common.draw' : o.human === null ? (o.winner === WHITE ? 'common.white' : 'common.black') : won ? 'common.victory' : 'common.defeat');
   const reason = t(`result.${o.reason}`);
   const text = o.text ? o.text : o.human === null && o.winner !== null ? t(o.winner === WHITE ? 'result.whiteWins' : 'result.blackWins', { reason }) : reason;
-  const again = act(t(o.rematch ? 'result.rematch' : 'result.again'), o.again, 'main again', 'start');
+  const again = act(t(o.rematch ? 'result.rematch' : 'result.again'), o.again, 'main again');
   again.disabled = o.rematch?.enabled === false;
   let elo: HTMLElement | null = null;
   if (o.rated) {
@@ -178,6 +190,7 @@ export function resultScreen(o: { winner: Color | null; reason: EndReason; human
   }
   return h('div', { class: `screen result ${o.winner === null ? 'drawn' : won ? 'won' : 'lost'}`, role: 'dialog', 'aria-label': title },
     h('h1', {}, title), h('p', {}, text), elo,
+    o.reward && h('p', { class: 'reward' }, h('span', { html: pieceSvg(BOX) }), o.reward),
     o.rematch && h('p', { class: 'rematch-note', role: 'status' }, o.rematch.note),
     h('div', { class: 'acts' }, again, act(t('result.view'), o.peek), act(t('common.menu'), o.menu, '', 'back')));
 }

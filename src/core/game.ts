@@ -75,6 +75,13 @@ export class Game {
     return record;
   }
 
+  /** The board as it was after the first `plies` moves. */
+  at(plies: number): { board: ArrayLike<Piece>; turn: Color } {
+    const pos = Position.fromFen(this.startFen);
+    for (const r of this.records.slice(0, plies)) pos.make(r.move);
+    return { board: pos.board, turn: pos.side };
+  }
+
   undo(): MoveRecord | undefined {
     const r = this.records.pop();
     if (r) { this.position.unmake(); this.keys.pop(); }

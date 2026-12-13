@@ -11,10 +11,13 @@ import { INK, scaleRgb, type Rgb } from './palette';
 import type { PieceLayer, PieceView } from './pieces';
 import type { Pipeline } from './pipeline';
 import { ease, lerp, type Timeline } from './timeline';
+import { Unboxing } from './unboxing';
 
 export type CueName =
-  | 'lift' | 'move' | 'capture' | 'castle' | 'check' | 'mate' | 'promote' | 'brilliant' | 'draw' | 'illegal' | 'deal';
-export interface Cue { name: CueName; power: number; pan: number }
+  | 'lift' | 'move' | 'capture' | 'castle' | 'rook' | 'check' | 'doom' | 'mate' | 'fall' | 'promote' | 'crown' | 'brilliant' | 'draw' | 'illegal' | 'deal'
+  | 'drop' | 'strain' | 'reveal' | 'marvel';
+/** `lead`: seconds until the moment the sound builds up to. */
+export interface Cue { name: CueName; power: number; pan: number; lead?: number }
 
 export interface StageSet {
   timeline: Timeline; camera: Camera; climate: Climate; lights: LightRig; fx: Effects; board: BoardView;
@@ -33,9 +36,11 @@ export class Director {
   private alarm: { king: PieceView; square: Square; light: Light; born: number } | null = null;
   private corona: Corona | null = null;
 
-  constructor(private readonly s: StageSet) {}
+  readonly unboxing: Unboxing;
 
-  private cue(name: CueName, at: Point = { x: 0, y: 0 }, power = 0.5) { this.s.cue({ name, power, pan: at.x / HALF * 0.6 }); }
+  constructor(private readonly s: StageSet) { this.unboxing = new Unboxing(s, () => this.intensity); }
+
+  private cue(name: CueName, at: Point = { x: 0, y: 0 }, power = 0.5, lead?: number) { this.s.cue({ name, power, pan: at.x / HALF * 0.6, lead }); }
   private center(sq: Square) { return this.s.orientation.center(sq); }
   kingOf(c: Color) { return [...this.at].find(([, v]) => v.piece === makePiece(c, KING)); }
 
@@ -87,6 +92,21 @@ export class Director {
     this.setTurn(turn);
   }
 
+  /** Changes the clothes of every piece, in a wave from left to right. */
+  async dress() {
+    const { timeline, pieces, board } = this.s;
+    await Promise.all([...this.at].map(async ([sq, old]) => {
+      await timeline.wait(((old.x + HALF) / (HALF * 2)) * 0.26);
+      old.dissolveInk = INK.ivory;
+      await timeline.tween(0.14, (k) => { old.dissolve = k; }, ease.inQuad);
+      pieces.remove(old);
+      const v = this.spawn(sq, old.piece);
+      v.dissolveInk = INK.ivory;
+      board.flash(sq, INK.ivory, 0.3, 5);
+      await timeline.tween(0.28, (k) => { v.dissolve = 1 - k; v.height = 16 * (1 - k); }, ease.outQuad);
+    }));
+  }
+
   setTurn(c: Color | null) { this.s.pieces.setTurn(c); }
 
   /** Makes the view match the position: used by undo and as a guarantee after each scene. */
@@ -94,15 +114,22 @@ export class Director {
     const { timeline, pieces, board } = this.s;
     this.scene++;
     this.calm();
-    const missing: Square[] = [], extra: Square[] = [];
+    this.corona?.end();
+    this.corona = null;
+    const missing: Square[] = [], extra: Square[] = [], stay: Square[] = [];
     for (let sq = 0; sq < 64; sq++) {
       const have = this.at.get(sq)?.piece ?? 0;
-      if (have === position[sq]) continue;
+      if (have === position[sq]) { if (have) stay.push(sq); continue; }
       if (have) extra.push(sq);
       if (position[sq]) missing.push(sq);
     }
     const loose = extra.map((sq) => { const v = this.at.get(sq)!; this.at.delete(sq); return v; });
     const jobs: Promise<void>[] = [];
+    // A king toppled by the ending, or a piece left in the air, stands on its square again.
+    for (const sq of stay) {
+      const v = this.at.get(sq)!, c = this.center(sq);
+      if (v.angle || v.height || Math.hypot(v.x - c.x, v.y - c.y) > 0.5) jobs.push(this.glide(v, c, 0.24, 0));
+    }
     for (const sq of missing) {
       const i = loose.findIndex((v) => v.piece === position[sq]);
       if (i >= 0) {
@@ -128,13 +155,16 @@ export class Director {
   }
 
   async glide(v: PieceView, to: Point, dur: number, lift = 10) {
-    const from = { x: v.x, y: v.y }, h = v.height;
+    const from = { x: v.x, y: v.y }, h = v.height, a = v.angle, mine = v.claim();
     await this.s.timeline.tween(dur, (k) => {
+      if (!mine()) return;
       v.x = lerp(from.x, to.x, k); v.y = lerp(from.y, to.y, k);
       v.height = h * (1 - k) + Math.sin(Math.PI * k) * lift;
+      v.angle = a * (1 - k);
     }, ease.inOutCubic);
+    if (!mine()) return;
     v.place(to.x, to.y);
-    v.height = 0;
+    v.height = v.angle = 0;
   }
 
   // ─── Moves ─────────────────────────────────────────────────────────────
@@ -172,7 +202,7 @@ export class Director {
 
   private async slide(v: PieceView, to: Point, arc: number, dropped: boolean, r: MoveRecord) {
     const { timeline, fx, board, lights } = this.s;
-    const from = { x: v.x, y: v.y }, h = v.height, dist = this.travel(v, to);
+    const from = { x: v.x, y: v.y }, h = v.height, dist = this.travel(v, to), mine = v.claim();
     const dur = dropped ? 0.08 : 0.17 + Math.min(0.24, dist * 0.00048);
     const rook = r.rook && this.at.get(r.rook[0]);
     if (rook && r.rook) {
@@ -183,10 +213,11 @@ export class Director {
     if (!dropped) this.trail(v, to, INK.ivory, 0.55, dur);
     v.blur = 0.55;
     await timeline.tween(dur, (k) => {
+      if (!mine()) return;
       v.x = lerp(from.x, to.x, k); v.y = lerp(from.y, to.y, k);
       v.height = h * (1 - k) + Math.sin(Math.PI * k) * (dropped ? 0 : arc);
     }, ease.inOutCubic);
-    this.land(v, to, 0.16);
+    this.land(v, to, 0.16, mine());
     board.flash(r.to, INK.ivory, 0.42, 4.5);
     this.cue(rook ? 'castle' : 'move', to, 0.3 + typeOf(r.piece) * 0.08);
     if (rook && r.rook) {
@@ -196,7 +227,7 @@ export class Director {
       await this.glide(rook, dest, 0.3, 46);
       this.land(rook, dest, 0.22);
       board.flash(r.rook[1], INK.ivory, 0.5, 4.5);
-      this.cue('move', dest, 0.7);
+      this.cue('rook', dest);
       const l = lights.add({ x: (to.x + dest.x) / 2, y: to.y, z: 80, reach: 340, color: INK.ivory, power: 2 });
       this.fadeLight(l, 0.5);
       fx.ring({ x: (to.x + dest.x) / 2, y: to.y }, INK.ivory, 150, 0.5, 0.4);
@@ -205,11 +236,11 @@ export class Director {
 
   private async strike(v: PieceView, victim: PieceView, to: Point, d: { power: number; spin: boolean; arc: number }, dropped: boolean) {
     const { timeline, fx, pieces, camera, lights, climate } = this.s;
-    const p = d.power, k1 = this.intensity;
+    const p = d.power, k1 = this.intensity, scene = this.scene;
     const target = { x: victim.x, y: victim.y };
     const from = { x: v.x, y: v.y }, dist = Math.max(1, this.travel(v, to));
     const dir = { x: (to.x - from.x) / dist, y: (to.y - from.y) / dist };
-    const h0 = v.height;
+    const h0 = v.height, mine = v.claim();
     const spin = d.spin && !dropped ? (dir.x >= 0 ? 1 : -1) * Math.PI * 2 : 0;
     const glow = lights.add({ x: v.x, y: v.y, z: 90, reach: 320, color: INK.ember, power: 0 });
 
@@ -217,6 +248,7 @@ export class Director {
       // Wind-up: the piece gathers momentum before striking.
       const back = 12 + 12 * p;
       await timeline.tween(0.08 + 0.05 * p, (k) => {
+        if (!mine()) return;
         v.x = from.x - dir.x * back * k; v.y = from.y - dir.y * back * k;
         v.height = lerp(h0, d.arc, k); v.angle = -spin * 0.04 * k; glow.power = 0.8 * k;
       }, ease.outCubic);
@@ -226,6 +258,7 @@ export class Director {
       v.blur = 1;
       if (k1 > 0 && p > 0.45) camera.to({ x: to.x * 0.16, y: to.y * 0.16, zoom: 1 + 0.07 * p, angle: dir.x * 0.012 * p }, 7);
       await timeline.tween(dur, (k) => {
+        if (!mine()) return;
         v.x = lerp(start.x, to.x, k); v.y = lerp(start.y, to.y, k);
         v.height = d.arc * (1 - k * k); v.angle = lerp(a0, spin, k);
         glow.x = v.x; glow.y = v.y;
@@ -234,8 +267,7 @@ export class Director {
     } else {
       dir.x = dist > 12 ? dir.x : 0; dir.y = dist > 12 ? dir.y : -1;
     }
-    v.place(to.x, to.y);
-    v.height = 0;
+    if (mine()) { v.place(to.x, to.y); v.height = 0; }
     lights.remove(glow);
 
     // Impact.
@@ -260,8 +292,8 @@ export class Director {
     camera.shake((0.22 + 0.42 * p) * k1);
     camera.push(dir.x * (8 + 20 * p) * k1, dir.y * (8 + 20 * p) * k1);
     if (p > 0.3) this.shock(target, 0.5 + 0.25 * p, 0.013 * p * k1);
-    this.land(v, to, 0.3 + 0.4 * p);
-    void timeline.wait(0.22).then(() => camera.rest());
+    this.land(v, to, 0.3 + 0.4 * p, mine());
+    void timeline.wait(0.22).then(() => { if (scene === this.scene) camera.rest(); });
   }
 
   private async promote(sq: Square, pawn: PieceView, piece: Piece) {
@@ -279,7 +311,7 @@ export class Director {
     v.dissolve = 1; v.dissolveInk = INK.jade; v.flashInk = INK.jade;
     await timeline.tween(0.4, (k) => { v.dissolve = 1 - k; v.height = 60 * (1 - k * k); v.scale = 1.16 - 0.16 * k; }, ease.outQuad);
     this.land(v, at, 0.6);
-    this.cue('move', at, 0.9);
+    this.cue('crown', at);
     fx.ring(at, INK.jade, 260, 0.7, 1.6);
     this.shock(at, 0.6, 0.014 * this.intensity);
     this.s.camera.shake(0.2 * this.intensity);
@@ -294,7 +326,7 @@ export class Director {
     const [kingSq, view] = king;
     const at = this.center(kingSq);
     climate.set(this.intensity > 0 ? MOODS.strike : MOODS.tense, 11);
-    this.cue('check', at, 0.7);
+    this.cue('check', at, 0.7, (0.07 + this.reach(r.checkers, kingSq, 0.035)) / timeline.hurry);
     await timeline.wait(0.07);
     await Promise.all(r.checkers.map((c) => this.lance(c, kingSq, INK.crimson, 0.035)));
     if (scene !== this.scene) return;
@@ -308,13 +340,16 @@ export class Director {
     view.flashInk = INK.crimson;
     void timeline.tween(0.45, (k) => {
       view.flash = 0.8 * (1 - k);
-      view.x = at.x + Math.sin(k * 34) * 7 * (1 - k);
-    }, ease.linear).then(() => { if (this.at.get(kingSq) === view) view.x = at.x; });
+      view.sway = Math.sin(k * 34) * 7 * (1 - k);
+    }, ease.linear);
     await timeline.wait(0.34);
     if (scene !== this.scene) return;
     climate.set(MOODS.tense, 3.2);
     camera.rest();
   }
+
+  /** Seconds the beams take to get to the king. */
+  private reach(from: Square[], to: Square, step: number) { return step * Math.max(3, ...from.map((sq) => squaresAlong(sq, to).length)); }
 
   /** A beam that lights the squares along the way as it advances. */
   private async lance(from: Square, to: Square, ink: Rgb, step: number) {
@@ -322,7 +357,7 @@ export class Director {
     const path = squaresAlong(from, to);
     const a = this.center(from), b = this.center(to);
     const beam = fx.beam(a, b, ink, 30);
-    const dur = step * Math.max(3, path.length);
+    const dur = this.reach([from], to, step);
     path.forEach((sq, i) => void timeline.wait((dur * i) / path.length).then(() => board.flash(sq, ink, 0.45 + 0.5 * (i / path.length), 2)));
     await timeline.tween(dur, (k) => { beam.head = k; }, ease.inQuad);
     void timeline.tween(0.75, (k) => { beam.power = 1 - k; beam.tail = k * 0.6; }, ease.inQuad).then(() => beam.end());
@@ -339,7 +374,7 @@ export class Director {
 
   /** Brilliant move: a wave inverts light and shadow outward from the piece. */
   async brilliant(sq: Square) {
-    const { timeline, fx, board, lights, pipeline, camera } = this.s;
+    const { timeline, fx, board, lights, pipeline, camera } = this.s, scene = this.scene;
     const at = this.center(sq);
     this.cue('brilliant', at, 1);
     const view = this.at.get(sq);
@@ -356,7 +391,7 @@ export class Director {
     inv.amount = 0.94;
     await timeline.tween(0.46, (k) => { inv.radius = k * 1.5; }, ease.inOutSine);
     await timeline.tween(0.32, (k) => { inv.amount = 0.94 * (1 - k); }, ease.outQuad);
-    camera.rest();
+    if (scene === this.scene) camera.rest();
   }
 
   /** Ending. Resolves when the result screen may come in. */
@@ -385,13 +420,15 @@ export class Director {
     const [kingSq, king] = loser;
     const at = this.center(kingSq);
     const lean = at.x >= 0 ? -1 : 1;
-    climate.set(MOODS.eclipse, 6);
     pieces.setTurn(null);
-    this.cue('mate', at, 1);
+    climate.set(MOODS.eclipse, 6);
+    const checkers = outcome.reason === 'checkmate' && last ? last.checkers : [];
+    this.cue('doom', at, 1, (0.42 + (checkers.length ? this.reach(checkers, kingSq, 0.06) : 0)) / timeline.hurry);
     camera.to({ x: at.x * 0.62, y: at.y * 0.62, zoom: 1.5, angle: lean * 0.055 }, 2.6);
     await timeline.wait(0.42);
-    if (outcome.reason === 'checkmate' && last) await Promise.all(last.checkers.map((c) => this.lance(c, kingSq, INK.gold, 0.06)));
+    await Promise.all(checkers.map((c) => this.lance(c, kingSq, INK.gold, 0.06)));
     if (scene !== this.scene) return;
+    this.cue('mate', at, 1);
 
     const glow = lights.add({ x: at.x, y: at.y, z: 70, reach: 760, color: INK.gold, power: 9 });
     this.corona = fx.corona(at, INK.gold, 74);
@@ -409,6 +446,7 @@ export class Director {
     timeline.scale = 1;
     await timeline.wait(0.35);
     // The king topples.
+    void timeline.wait(0.42).then(() => { if (scene === this.scene) this.cue('fall', at); });
     void timeline.tween(0.62, (k) => { king.angle = lean * 1.42 * k; king.y = at.y + 14 * k; king.x = at.x + lean * 10 * k; }, (t) => {
       const a = t / 0.68;
       return a < 1 ? a * a : 1 - Math.sin((a - 1) / 0.47 * Math.PI) * 0.09;
@@ -422,8 +460,11 @@ export class Director {
     await timeline.wait(0.55);
   }
 
+  /** A piece was chosen, by a click or at the start of a drag. */
+  picked(sq: Square) { this.cue('lift', this.center(sq), 0.3); }
+
   /** The piece left the board in the player's hand. */
-  lifted(v: PieceView) { this.s.pieces.toFront(v); v.blur = 0.25; this.cue('lift', v, 0.3); }
+  lifted(v: PieceView) { v.claim(); this.s.pieces.toFront(v); v.blur = 0.25; }
 
   /** Discreet warning of an illegal move. */
   illegal(sq: Square) {
@@ -432,8 +473,7 @@ export class Director {
     const at = this.center(sq);
     this.cue('illegal', at, 0.4);
     this.s.board.flash(sq, INK.crimson, 0.5, 5);
-    void this.s.timeline.tween(0.3, (k) => { if (this.at.get(sq) === v) v.x = at.x + Math.sin(k * 22) * 5 * (1 - k); }, ease.linear)
-      .then(() => { if (this.at.get(sq) === v) v.x = at.x; });
+    void this.s.timeline.tween(0.3, (k) => { v.sway = Math.sin(k * 22) * 5 * (1 - k); }, ease.linear);
   }
 
   // ─── Pieces of the scene ───────────────────────────────────────────────
@@ -449,10 +489,10 @@ export class Director {
       .then(() => beam.end());
   }
 
-  private land(v: PieceView, at: Point, weight: number) {
+  /** `settle`: the piece is still where this scene left it, and not in the player's hand. */
+  private land(v: PieceView, at: Point, weight: number, settle = true) {
     const { timeline, fx } = this.s;
-    v.place(at.x, at.y);
-    v.height = 0; v.blur = 0;
+    if (settle) { v.place(at.x, at.y); v.height = 0; v.blur = 0; }
     void timeline.tween(0.24, (k) => { v.scale = 1 - 0.13 * weight ** 0.5 * (1 - k); }, ease.outBack);
     fx.particles.burst({ at: { x: at.x, y: at.y + 34 }, count: 5 + 14 * weight, ink: INK.ivory, speed: [40, 150 + 160 * weight], size: [1.4, 3], life: [0.25, 0.55], power: 0.35 + 0.4 * weight, radius: 26, drag: 5 });
   }

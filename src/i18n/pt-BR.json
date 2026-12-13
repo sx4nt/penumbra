@@ -9,7 +9,11 @@
     "title": "Não foi possível abrir",
     "text": "O jogo precisa de uma placa de vídeo com suporte a WebGL 2. Atualize o driver de vídeo e tente de novo."
   },
-  "menu": { "computer": "Contra o computador", "local": "Dois jogadores", "network": "Jogar em rede", "profile": "Seu ELO", "quit": "Sair" },
+  "menu": { "computer": "Contra o computador", "two": "Dois jogadores", "profile": "Seu ELO", "collection": "Coleção", "box": "1 caixa", "boxes": "{{n}} caixas", "quit": "Sair" },
+  "two": {
+    "local": "Local", "localNote": "Os dois no mesmo computador.",
+    "network": "Em rede", "networkNote": "Cada um no seu computador, na mesma rede ou por VPN."
+  },
   "setup": {
     "difficulty": "Dificuldade", "levelName": "{{name}}, ELO {{elo}}",
     "clock": "Relógio", "minutes": "Minutos no relógio", "pieces": "Suas peças", "random": "Sortear",
@@ -39,8 +43,8 @@
   "hud": {
     "unrated": "Amistosa", "network": "Em rede", "history": "Histórico de lances", "tool": "{{label}} ({{key}})",
     "undo": "Desfazer", "flip": "Girar", "noUndoRated": "Partida valendo ELO: não é possível desfazer", "noUndoNetwork": "Em rede não é possível desfazer",
-    "empty": "Os lances aparecem aqui. Para planejar, arraste com o botão direito e desenhe setas no tabuleiro.",
-    "graded": "{{move}}, {{grade}}"
+    "empty": "Os lances aparecem aqui; clique em um para revê-lo. Para planejar, arraste com o botão direito e desenhe setas no tabuleiro.",
+    "graded": "{{move}}, {{grade}}", "reviewing": "Revendo", "reviewingStart": "Posição inicial", "backToGame": "Voltar à partida"
   },
   "pause": {
     "restart": "Recomeçar", "agreeDraw": "Empate de comum acordo",
@@ -106,10 +110,26 @@
       "right": { "name": "Clicar com o botão direito", "text": "Cancela o lance antecipado ou marca a casa." },
       "empty": { "name": "Clicar numa casa vazia", "text": "Apaga setas e círculos. Sem nenhum, cancela o lance antecipado." },
       "ahead": { "name": "Jogar na vez do adversário", "text": "Combina o seu próximo lance." },
+      "history": { "name": "Clicar num lance do histórico", "text": "Mostra o lance de novo. Setas do teclado andam um a um; um clique no tabuleiro volta à partida." },
       "undo": { "name": "U", "text": "Desfaz, em partidas que não valem ELO." },
       "flip": { "name": "F", "text": "Gira o tabuleiro." },
-      "esc": { "name": "Esc", "text": "Pausa ou fecha a janela aberta." },
+      "esc": { "name": "Esc", "text": "Pausa, fecha a janela aberta ou volta à partida." },
       "full": { "name": "F11", "text": "Tela cheia." }
+    }
+  },
+  "collection": {
+    "skins": "Skins", "points": "Pontos para a próxima caixa", "open": "Abrir caixa",
+    "none": "Nenhuma caixa agora", "one": "1 caixa para abrir", "many": "{{n}} caixas para abrir", "complete": "Coleção completa",
+    "progress": "{{points}} de {{price}} pontos para a próxima caixa", "enough": "Suas caixas já completam a coleção.",
+    "how": "Vitória vale {{win}} pontos, empate {{draw}} e derrota {{loss}}, contra o computador ou em rede, em partidas de pelo menos {{moves}} lances ou com mate.",
+    "odds": "Chances da próxima caixa: {{list}}. Nunca vem repetida.", "shared": "Em rede, seu adversário também vê a sua skin.",
+    "worn": "Em uso", "locked": "Você ainda não tem. Ela pode vir numa caixa.", "tile": "{{name}}, {{rarity}}", "tileLocked": "{{name}}, {{rarity}}, ainda não encontrada",
+    "use": "Usar agora", "keep": "Guardar",
+    "reward": "+{{points}} pontos. Próxima caixa: {{total}} de {{price}}.", "rewardBox": "Você ganhou uma caixa. Ela está na Coleção.",
+    "rarity": { "none": "Inicial", "common": "Comum", "rare": "Rara", "epic": "Épica", "legendary": "Lendária" },
+    "skin": {
+      "original": "Osso e grafite", "slate": "Ardósia", "terracotta": "Terracota", "walnut": "Nogueira", "brass": "Latão", "marble": "Mármore",
+      "frost": "Geada", "prism": "Prisma", "cathedral": "Catedral", "collage": "Colagem", "shades": "Vultos", "magma": "Magma", "eclipse": "Eclipse"
     }
   },
   "lan": {
@@ -118,7 +138,7 @@
     "open": "Abrir partida", "openYes": "Abrir", "unrated": "Partidas em rede não contam para o ELO.",
     "row": "{{side}}, {{clock}}", "sideRandom": "cores por sorteio", "sideWhite": "você joga de brancas", "sideBlack": "você joga de pretas",
     "minutes": "{{n}} min", "noClock": "sem relógio", "otherVersion": "versão diferente",
-    "waiting": "Esperando seu amigo", "waitingText": "Ele escolhe \"Jogar em rede\" e entra pela lista. Se a sua partida não aparecer lá, passe um destes endereços:",
+    "waiting": "Esperando seu amigo", "waitingText": "Ele escolhe \"Dois jogadores\", depois \"Em rede\", e entra pela lista. Se a sua partida não aparecer lá, passe um destes endereços:",
     "noNetwork": "Nenhuma rede encontrada. Conecte o Wi-Fi, o cabo ou a VPN e abra a partida de novo.",
     "firewall": "Se o Windows perguntar sobre o firewall, permita o acesso nas redes privadas e nas públicas. Sem isso seu amigo não consegue entrar.",
     "localNetwork": "Rede local", "copy": "Copiar", "copied": "Copiado", "copyFailed": "Não copiou",

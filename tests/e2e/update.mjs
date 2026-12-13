@@ -95,7 +95,7 @@ const tests = {
     assert.deepEqual(await page.locator('.update li').allTextContents(), [`News of ${NEW}`]); assert.deepEqual(await page.locator('.versions b').allTextContents(), [OLD, NEW]);
     await button('Update'); await page.locator('.sheet .beam').waitFor();
     const seen = new Set(); detail = () => [...seen].join(' '); await until('progress', async () => { seen.add(await page.locator('.sheet .percent').textContent().catch(() => '')); return seen.size > 3; }, 20000);
-    await button('Keep playing'); await wait(300); await button('Two players'); await wait(300); await button('Start'); await page.waitForFunction(() => window.penumbra.app.session); await wait(2200);
+    await button('Keep playing'); await wait(300); await button('Two players'); await page.locator('.modes button', { hasText: 'Local' }).click(); await wait(300); await button('Start'); await page.waitForFunction(() => window.penumbra.app.session); await wait(2200);
     await until('download', () => page.evaluate(() => window.shell.updates.state().then((s) => s.phase === 'ready')), 90000);
     await wait(500); assert.equal(await page.locator('.update-note, .veil').count(), 0, 'nothing appears over the game');
     await page.keyboard.press('Escape'); await button('Main menu'); await page.getByText(`Version ${NEW} is ready to install.`).waitFor();

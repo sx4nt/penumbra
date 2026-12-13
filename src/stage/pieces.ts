@@ -1,38 +1,41 @@
 import { Container, Geometry, type UniformGroup } from 'pixi.js';
+import { SKINS, SURFACES, DEFAULT_SKIN, type SkinId } from '../skins/catalog';
 import { WHITE, colorOf, typeOf, type Color, type Piece, type PieceType } from '../core/types';
 import { ShadedMesh, f, quad, v2, v3, v4 } from './gpu';
 import { INK, type Rgb } from './palette';
 import { carve, type Relief } from './relief';
+import { Pose } from './pose';
 import { PROGRAMS } from './shaders';
+import type { Form } from './silhouettes';
 import { approach } from './timeline';
 
-const SKINS: Record<Color, { skin: [number, number, number, number]; rim: Rgb }> = {
-  0: { skin: [0.43, 0.385, 0.31, 0.05], rim: [0.05, 0.05, 0.05] },
-  1: { skin: [0.0075, 0.0082, 0.011, 0.025], rim: [0.42, 0.47, 0.58] },
-};
+/** Uniforms that describe what the piece is made of. */
+function material(skin: SkinId, piece: Piece) {
+  const m = SKINS[skin].sides[colorOf(piece)];
+  return {
+    uSkin: v4(...m.color, m.shine), uRim: v4(...m.rim, 1), uTone: v4(...m.tone, m.depth),
+    // The type shifts the pattern: two different pieces never carry the same vein.
+    uMat: v4(SURFACES.indexOf(m.surface), 0, m.gloss, typeOf(piece) * 3.7),
+  };
+}
 /** Half the side at which the texture cell is drawn; slightly larger than the square. */
 const R = 55;
 /** Raises the piece a little to center it on the square. */
 const LIFT = -1;
 
 export class ReliefLibrary {
-  private cache = new Map<PieceType, Relief>();
-  get(t: PieceType): Relief {
-    let r = this.cache.get(t);
-    if (!r) this.cache.set(t, (r = carve(t)));
+  private cache = new Map<string, Relief>();
+  get(t: PieceType, form: Form = 'stencil'): Relief {
+    const key = `${form}-${t}`;
+    let r = this.cache.get(key);
+    if (!r) this.cache.set(key, (r = carve(t, form)));
     return r;
   }
 }
 
-export class PieceView {
+export class PieceView extends Pose {
   readonly shadow: ShadedMesh;
   readonly body: ShadedMesh;
-  x = 0;
-  y = 0;
-  angle = 0;
-  scale = 1;
-  /** Height above the board, in world units; moves the shadow and brings the piece closer. */
-  height = 0;
   alpha = 1;
   dissolve = 0;
   dissolveInk: Rgb = INK.ivory;
@@ -47,22 +50,22 @@ export class PieceView {
   private px = 0;
   private py = 0;
 
-  constructor(readonly piece: Piece, library: ReliefLibrary, lights: UniformGroup) {
-    const relief = library.get(typeOf(piece));
-    const { skin, rim } = SKINS[colorOf(piece)];
+  constructor(readonly piece: Piece, library: ReliefLibrary, lights: UniformGroup, readonly skin: SkinId = DEFAULT_SKIN) {
+    super();
+    const relief = library.get(typeOf(piece), SKINS[skin].form);
     const cell = () => quad(-R, -R + LIFT, R, R + LIFT);
     this.shadow = new ShadedMesh(PROGRAMS.shadow, cell(), { uPose: v4(0, 0, 0, 1), uDark: f(0.5) }, { uShadow: relief.shadow });
     this.body = new ShadedMesh(PROGRAMS.piece, cell(), {
-      uPose: v4(0, 0, 0, 1), uSkin: v4(...skin), uRim: v4(...rim, 1), uInner: v3(), uFlash: v4(), uDissolve: v4(), uBlur: v2(),
+      uPose: v4(0, 0, 0, 1), ...material(skin, piece), uInner: v3(), uFlash: v4(), uDissolve: v4(), uBlur: v2(),
     }, { uRelief: relief.source }, { lights });
   }
 
-  place(x: number, y: number) { this.x = this.px = x; this.y = this.py = y; }
+  override place(x: number, y: number) { super.place(x, y); this.px = x; this.py = y; }
 
   update(dt: number, lightX: number, lightY: number) {
     const { body, shadow } = this;
     const s = this.scale * (1 + this.height / 420);
-    body.set('uPose', this.x, this.y - this.height * 0.28, this.angle, s);
+    body.set('uPose', this.x + this.sway, this.y - this.height * 0.28, this.angle, s);
     (body.u.uRim as Float32Array)[3] = this.alpha;
     this.innerNow = approach(this.innerNow, this.inner, 7, dt);
     const n = this.innerNow, i = this.innerInk, fl = this.flashInk;
@@ -80,7 +83,7 @@ export class PieceView {
     // Shadow opposite the main light: farther and fainter the higher the piece.
     const dx = this.x - lightX, dy = this.y - lightY, d = Math.hypot(dx, dy, 420);
     const reach = 11 + this.height * 0.85;
-    shadow.set('uPose', this.x + (dx / d) * reach, this.y + (dy / d) * reach + 3, this.angle, s * 1.04);
+    shadow.set('uPose', this.x + this.sway + (dx / d) * reach, this.y + (dy / d) * reach + 3, this.angle, s * 1.04);
     shadow.u.uDark = (0.78 / (1 + this.height / 70)) * this.alpha * (1 - this.dissolve);
   }
 
@@ -94,8 +97,7 @@ class Shards {
   private age = 0;
 
   constructor(view: PieceView, library: ReliefLibrary, lights: UniformGroup, push: [number, number], ink: Rgb, cells: number) {
-    const relief = library.get(typeOf(view.piece));
-    const { skin, rim } = SKINS[colorOf(view.piece)];
+    const relief = library.get(typeOf(view.piece), SKINS[view.skin].form);
     const pos: number[] = [], uv: number[] = [], center: number[] = [], rand: number[] = [];
     const wobble = Array.from({ length: (cells + 1) ** 2 * 2 }, () => (Math.random() - 0.5) * 0.8);
     const node = (i: number, j: number): [number, number] => {
@@ -128,7 +130,7 @@ class Shards {
       indexBuffer: Uint32Array.from({ length: pos.length / 2 }, (_, i) => i),
     });
     this.mesh = new ShadedMesh(PROGRAMS.shards, geometry, {
-      uPose: v4(view.x, view.y, view.angle, view.scale), uSkin: v4(...skin), uRim: v4(...rim, 1), uInner: v3(...ink),
+      uPose: v4(view.x + view.sway, view.y, view.angle, view.scale), ...material(view.skin, view.piece), uInner: v3(...ink),
       uFlash: v4(ink[0] * 3, ink[1] * 3, ink[2] * 3, 0.9), uDissolve: v4(), uBlur: v2(), uPush: v2(...push), uAge: f(),
     }, { uRelief: relief.source }, { lights });
   }
@@ -147,11 +149,14 @@ export class PieceLayer {
   readonly bodies = new Container();
   readonly views = new Set<PieceView>();
   private readonly shards = new Set<Shards>();
+  /** Skin worn by each side. */
+  wear: readonly [SkinId, SkinId] = [DEFAULT_SKIN, DEFAULT_SKIN];
+  private time = 0;
 
   constructor(private readonly library: ReliefLibrary, private readonly lights: UniformGroup) {}
 
-  add(piece: Piece, x: number, y: number): PieceView {
-    const v = new PieceView(piece, this.library, this.lights);
+  add(piece: Piece, x: number, y: number, skin = this.wear[colorOf(piece)]): PieceView {
+    const v = new PieceView(piece, this.library, this.lights, skin);
     v.place(x, y);
     this.views.add(v);
     this.toFront(v);
@@ -184,7 +189,8 @@ export class PieceLayer {
   }
 
   update(dt: number, lightX: number, lightY: number) {
-    for (const v of this.views) v.update(dt, lightX, lightY);
+    this.time += dt;
+    for (const v of this.views) { v.body.u.uMat[1] = this.time; v.update(dt, lightX, lightY); }
     for (const s of [...this.shards]) if (!s.update(dt)) { this.shards.delete(s); s.mesh.destroy(); }
   }
 }
