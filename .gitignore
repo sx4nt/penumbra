@@ -1,0 +1,24 @@
+# Generated
+node_modules/
+dist/
+release/
+shots/
+*.log
+
+# Private notes, never published
+internal/
+
+# Secrets: these must never enter the repository
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+*.token
+
+# Editors and systems
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
