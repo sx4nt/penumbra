@@ -1,0 +1,162 @@
+{
+  "common": {
+    "back": "Back", "cancel": "Cancel", "done": "Done", "resume": "Resume", "manual": "Guide", "settings": "Settings",
+    "start": "Start", "resign": "Resign", "toMenu": "Main menu", "menu": "Menu", "pause": "Pause", "result": "Result",
+    "white": "White", "black": "Black", "victory": "Victory", "defeat": "Defeat", "draw": "Draw", "elo": "ELO", "eloValue": "ELO {{value}}",
+    "you": "You", "player": "Player"
+  },
+  "boot": {
+    "title": "The game couldn’t start",
+    "text": "Penumbra needs a graphics card that supports WebGL 2. Update your graphics driver and try again."
+  },
+  "menu": { "computer": "Play the computer", "local": "Two players", "network": "Network game", "profile": "Your ELO", "quit": "Quit" },
+  "setup": {
+    "difficulty": "Difficulty", "levelName": "{{name}}, ELO {{elo}}",
+    "clock": "Clock", "minutes": "Minutes on the clock", "pieces": "Your pieces", "random": "Random",
+    "rated": "Rated game",
+    "stakes": "Win {{win}}, draw {{draw}}, loss {{loss}}. No takebacks.",
+    "unrated": "Unrated: you can take moves back and your ELO stays put.",
+    "flip": "Flip the board", "flipNote": "Whoever is to move always sees their own pieces at the bottom.",
+    "localNote": "Games on the same computer don’t affect your ELO."
+  },
+  "times": {
+    "none": { "name": "No clock", "label": "None" },
+    "m1": { "name": "1 minute", "label": "1" },
+    "m3": { "name": "3 minutes plus 2 seconds per move", "label": "3+2" },
+    "m5": { "name": "5 minutes", "label": "5" },
+    "m10": { "name": "10 minutes", "label": "10" },
+    "m15": { "name": "15 minutes plus 10 seconds per move", "label": "15+10" }
+  },
+  "levels": {
+    "beginner": { "name": "Beginner", "blurb": "Sees little and gets distracted. Good for learning the rules." },
+    "casual": { "name": "Casual", "blurb": "Grabs loose pieces but walks into traps." },
+    "club": { "name": "Club", "blurb": "Knows its openings and still drops a piece now and then." },
+    "experienced": { "name": "Experienced", "blurb": "Spots simple threats and rarely loses focus." },
+    "strong": { "name": "Strong", "blurb": "Finds short combinations and punishes carelessness." },
+    "ruthless": { "name": "Ruthless", "blurb": "Never errs on purpose. Calculates several moves ahead." },
+    "maximum": { "name": "Maximum", "blurb": "Uses all its time and searches as deep as your computer allows." }
+  },
+  "hud": {
+    "unrated": "Unrated", "network": "Network", "history": "Move history", "tool": "{{label}} ({{key}})",
+    "undo": "Undo", "flip": "Flip", "noUndoRated": "Rated game: moves can’t be taken back", "noUndoNetwork": "Moves can’t be taken back in a network game",
+    "empty": "Moves show up here. To plan ahead, drag with the right mouse button to draw arrows on the board.",
+    "graded": "{{move}}, {{grade}}"
+  },
+  "pause": {
+    "restart": "Restart", "agreeDraw": "Agree to a draw",
+    "resignTitle": "Resign?", "resignWhite": "White wins the game.", "resignBlack": "Black wins the game.",
+    "resignRated": "This counts as a loss in your ELO.", "resignUnrated": "The game ends as a loss.",
+    "leaveTitle": "Abandon the game?", "leaveText": "It’s a rated game, so leaving now counts as a loss.", "leave": "Abandon"
+  },
+  "settings": {
+    "volume": "Volume", "master": "Master", "pieces": "Pieces", "impact": "Check and mate", "interface": "Interface", "music": "Music",
+    "image": "Graphics", "effects": "Effects", "full": "Full", "soft": "Subtle", "minimal": "Minimal",
+    "quality": "Quality", "high": "High", "medium": "Medium", "low": "Low",
+    "fullscreen": "Full screen", "camera": "Camera follows the action", "shake": "Shake on impact",
+    "board": "Board", "coordinates": "Coordinates", "hints": "Show legal moves",
+    "grades": "Move ratings", "gradesNote": "Shows how good each move was. Hidden in network games.",
+    "match": "Game", "premove": "Premove", "premoveNote": "Move during your opponent’s turn. Right-click cancels.",
+    "brilliant": "Highlight brilliant moves", "brilliantNote": "Only against the computer.",
+    "autoFlip": "Flip the board after each move", "autoFlipNote": "Only with two players.",
+    "language": "Language", "game": "Game version"
+  },
+  "result": {
+    "checkmate": "Checkmate.", "stalemate": "Stalemate: no legal moves.", "repetition": "The same position occurred three times.",
+    "fifty": "Fifty moves without a capture or a pawn move.", "material": "Not enough pieces left to checkmate.",
+    "timeout": "Time ran out.", "timeout-material": "Time ran out, but the opponent had no way to checkmate.",
+    "resign": "Resignation.", "agreement": "Draw by agreement.",
+    "whiteWins": "White wins. {{reason}}", "blackWins": "Black wins. {{reason}}",
+    "rematch": "Rematch", "again": "Play again", "view": "View the board"
+  },
+  "profile": {
+    "best": "best", "wins": "wins", "draws": "draws", "losses": "losses",
+    "empty": "Play a rated game against the computer to start your history.",
+    "chart": "ELO over your history, from {{from}} to {{to}}",
+    "date": "Date", "opponent": "Opponent", "opponentValue": "{{name}} ({{elo}})",
+    "provisional": "The scale is unique to this game. For your first {{games}} games the number moves faster, to find your level.",
+    "scale": "The scale is unique to this game and doesn’t match FIDE or website ratings.",
+    "reset": "Clear history", "resetTitle": "Clear history?", "resetText": "Your ELO goes back to 1000 and every recorded game is erased.", "resetYes": "Clear"
+  },
+  "promotion": { "title": "Choose a piece to promote to", "queen": "Queen", "knight": "Knight", "rook": "Rook", "bishop": "Bishop" },
+  "grades": {
+    "brilliant": { "name": "Brilliant", "meaning": "Gives up material on purpose and is still among the strongest moves." },
+    "best": { "name": "Best move", "meaning": "Nothing better was found." },
+    "excellent": { "name": "Excellent", "meaning": "Almost as strong as the best move." },
+    "good": { "name": "Good", "meaning": "Solid, but something slightly better was there." },
+    "book": { "name": "Book move", "meaning": "Part of a well-known opening." },
+    "inaccuracy": { "name": "Inaccuracy", "meaning": "Lets a little of the advantage slip." },
+    "mistake": { "name": "Mistake", "meaning": "Makes the position much worse." },
+    "blunder": { "name": "Blunder", "meaning": "Can cost the game, like hanging the queen or allowing mate." }
+  },
+  "manual": {
+    "grades": "Move ratings", "gradesOn": "The badge sits on the piece’s corner and in the move history. Hidden in network games.",
+    "gradesOff": "Turned off. To use them, go to Settings and look under Board.",
+    "marks": "Marks on the board", "keys": "Mouse and keyboard", "close": "Got it",
+    "mark": {
+      "move": { "name": "Legal move", "text": "The selected piece can go to this square." },
+      "capture": { "name": "Possible capture", "text": "There is a piece here you can take." },
+      "last": { "name": "Last move", "text": "Where the piece came from and where it landed." },
+      "premove": { "name": "Premove", "text": "Plays itself as soon as your opponent moves." },
+      "own": { "name": "Amber arrow", "text": "A plan you drew for one of your pieces. With two players, for White." },
+      "rival": { "name": "Blue arrow", "text": "A plan you drew for an opponent’s piece. With two players, for Black." },
+      "ring": { "name": "Circle", "text": "A square you marked to remember." }
+    },
+    "key": {
+      "drag": { "name": "Right-click and drag", "text": "Draws an arrow. Repeat to erase it." },
+      "right": { "name": "Right-click", "text": "Cancels the premove or marks the square." },
+      "empty": { "name": "Click an empty square", "text": "Erases arrows and circles. If there are none, cancels the premove." },
+      "ahead": { "name": "Move on your opponent’s turn", "text": "Sets up your next move." },
+      "undo": { "name": "U", "text": "Takes back a move in unrated games." },
+      "flip": { "name": "F", "text": "Flips the board." },
+      "esc": { "name": "Esc", "text": "Pauses, or closes the open window." },
+      "full": { "name": "F11", "text": "Full screen." }
+    }
+  },
+  "lan": {
+    "name": "Your name", "games": "Games on the network", "byAddress": "Join by address", "address": "Your friend’s address", "join": "Join",
+    "searching": "Searching. Your friend’s game shows up here as soon as they open it.", "connecting": "Connecting…",
+    "open": "Host a game", "openYes": "Host", "unrated": "Network games don’t affect your ELO.",
+    "row": "{{side}}, {{clock}}", "sideRandom": "random colors", "sideWhite": "you play White", "sideBlack": "you play Black",
+    "minutes": "{{n}} min", "noClock": "no clock", "otherVersion": "different version",
+    "waiting": "Waiting for your friend", "waitingText": "They choose “Network game” and join from the list. If your game isn’t there, give them one of these addresses:",
+    "noNetwork": "No network found. Connect to Wi-Fi, a cable or your VPN, then host the game again.",
+    "firewall": "If Windows asks about the firewall, allow access on both private and public networks. Otherwise your friend can’t join.",
+    "localNetwork": "Local network", "copy": "Copy", "copied": "Copied", "copyFailed": "Copy failed",
+    "blocked": "Windows didn’t allow the game to be hosted. Close any other copies of Penumbra and try again.",
+    "title": "Network game", "running": "The game keeps going while this menu is open.",
+    "offerDraw": "Offer a draw", "drawOffered": "Draw already offered", "acceptDraw": "Accept the draw", "leave": "Leave the game",
+    "leaveTitle": "Leave the game?", "leaveYes": "Leave", "rivalWins": "{{name}} wins the game.",
+    "drawWaiting": "Draw offered. Waiting for an answer.", "drawAsked": "{{name}} offers a draw.", "drawDeclined": "{{name}} declined the draw.", "accept": "Accept", "decline": "Decline",
+    "lost": "Connection lost", "lostText": "The clock is stopped. Trying to reach {{name}} again…",
+    "broken": "Game interrupted", "brokenText": "The two computers no longer agree on the game. Nobody wins. Check that you both have the same version.",
+    "youResigned": "You resigned.", "rivalLeft": "{{name}} left the game.", "rivalResigned": "{{name}} resigned.",
+    "gone": "{{name}} is no longer in the room.", "retrying": "Connection lost. Trying again…", "rematchWaiting": "Waiting for {{name}} to accept…", "rematchAsked": "{{name}} wants a rematch.",
+    "error": {
+      "address": "That address doesn’t look right. It should look like this: 26.12.34.56",
+      "timeout": "Nobody answered. Check the address, that the VPN is connected on both computers, and that your friend’s firewall allows Penumbra.",
+      "refused": "That computer answered, but it isn’t hosting a game.",
+      "unreachable": "That address couldn’t be reached. Check that both computers are on the same network.",
+      "silent": "The other side didn’t answer the way Penumbra does.",
+      "version": "You have different versions of the game. Install the same one on both computers.",
+      "busy": "That game already has two players.",
+      "gone": "That game no longer exists."
+    }
+  },
+  "update": {
+    "title": "Update", "installed": "Installed", "new": "New", "news": "What’s new", "noNews": "This version didn’t come with a list of changes.",
+    "version": "Version {{version}}", "check": "Check for updates",
+    "checking": "Checking…", "current": "You already have the latest version.", "unavailable": "This copy doesn’t receive automatic updates.",
+    "available": "Version {{version}} is available.", "see": "See what’s new", "update": "Update", "later": "Later",
+    "note": "It downloads in the background. You can keep playing.",
+    "downloading": "Downloading version {{version}}", "percent": "{{value}}%", "amount": "{{done}} of {{total}} MB", "hide": "Keep playing",
+    "ready": "Version {{version}} is ready to install.", "readyNote": "The game closes, installs and reopens by itself in a few seconds.", "restart": "Restart and install", "readyMatch": "Finish your game to install it.",
+    "installing": "Closing to install…", "finished": "Penumbra has been updated to version {{version}}.", "close": "Close", "retry": "Try again",
+    "error": {
+      "offline": "Couldn’t reach the update server. Check your internet connection.",
+      "integrity": "The downloaded file failed its security check and was discarded. Nothing was installed.",
+      "server": "There is no published version to download right now.",
+      "install": "Windows didn’t allow the update to be installed. Your current version still works.",
+      "other": "The update couldn’t be completed. Your current version still works."
+    }
+  }
+}

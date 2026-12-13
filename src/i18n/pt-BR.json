@@ -1,0 +1,162 @@
+{
+  "common": {
+    "back": "Voltar", "cancel": "Cancelar", "done": "Pronto", "resume": "Continuar", "manual": "Manual", "settings": "Configurações",
+    "start": "Começar", "resign": "Desistir", "toMenu": "Ir para o menu", "menu": "Menu", "pause": "Pausa", "result": "Resultado",
+    "white": "Brancas", "black": "Pretas", "victory": "Vitória", "defeat": "Derrota", "draw": "Empate", "elo": "ELO", "eloValue": "ELO {{value}}",
+    "you": "Você", "player": "Jogador"
+  },
+  "boot": {
+    "title": "Não foi possível abrir",
+    "text": "O jogo precisa de uma placa de vídeo com suporte a WebGL 2. Atualize o driver de vídeo e tente de novo."
+  },
+  "menu": { "computer": "Contra o computador", "local": "Dois jogadores", "network": "Jogar em rede", "profile": "Seu ELO", "quit": "Sair" },
+  "setup": {
+    "difficulty": "Dificuldade", "levelName": "{{name}}, ELO {{elo}}",
+    "clock": "Relógio", "minutes": "Minutos no relógio", "pieces": "Suas peças", "random": "Sortear",
+    "rated": "Valendo ELO",
+    "stakes": "Vitória {{win}}, empate {{draw}}, derrota {{loss}}. Sem desfazer lances.",
+    "unrated": "Amistosa: pode desfazer lances e o ELO não muda.",
+    "flip": "Girar o tabuleiro", "flipNote": "Quem joga vê sempre as próprias peças embaixo.",
+    "localNote": "Partidas no mesmo computador não contam para o ELO."
+  },
+  "times": {
+    "none": { "name": "Sem relógio", "label": "Sem" },
+    "m1": { "name": "1 minuto", "label": "1" },
+    "m3": { "name": "3 minutos mais 2 segundos por lance", "label": "3+2" },
+    "m5": { "name": "5 minutos", "label": "5" },
+    "m10": { "name": "10 minutos", "label": "10" },
+    "m15": { "name": "15 minutos mais 10 segundos por lance", "label": "15+10" }
+  },
+  "levels": {
+    "beginner": { "name": "Iniciante", "blurb": "Enxerga pouco e se distrai. Bom para aprender as regras." },
+    "casual": { "name": "Casual", "blurb": "Toma o que está solto, mas cai em armadilhas." },
+    "club": { "name": "Clube", "blurb": "Conhece aberturas e ainda entrega uma peça de vez em quando." },
+    "experienced": { "name": "Experiente", "blurb": "Vê ameaças simples e raramente se distrai." },
+    "strong": { "name": "Forte", "blurb": "Encontra combinações curtas e pune descuidos." },
+    "ruthless": { "name": "Implacável", "blurb": "Não erra de propósito. Calcula vários lances à frente." },
+    "maximum": { "name": "Máximo", "blurb": "Usa todo o tempo que tem e vai o mais fundo que o seu computador permitir." }
+  },
+  "hud": {
+    "unrated": "Amistosa", "network": "Em rede", "history": "Histórico de lances", "tool": "{{label}} ({{key}})",
+    "undo": "Desfazer", "flip": "Girar", "noUndoRated": "Partida valendo ELO: não é possível desfazer", "noUndoNetwork": "Em rede não é possível desfazer",
+    "empty": "Os lances aparecem aqui. Para planejar, arraste com o botão direito e desenhe setas no tabuleiro.",
+    "graded": "{{move}}, {{grade}}"
+  },
+  "pause": {
+    "restart": "Recomeçar", "agreeDraw": "Empate de comum acordo",
+    "resignTitle": "Desistir?", "resignWhite": "A vitória fica com as brancas.", "resignBlack": "A vitória fica com as pretas.",
+    "resignRated": "A partida conta como derrota no seu ELO.", "resignUnrated": "A partida termina como derrota.",
+    "leaveTitle": "Abandonar a partida?", "leaveText": "Ela vale ELO, então sair agora conta como derrota.", "leave": "Abandonar"
+  },
+  "settings": {
+    "volume": "Volume", "master": "Geral", "pieces": "Peças", "impact": "Xeque e mate", "interface": "Interface", "music": "Música",
+    "image": "Imagem", "effects": "Efeitos", "full": "Completos", "soft": "Suaves", "minimal": "Mínimos",
+    "quality": "Qualidade", "high": "Alta", "medium": "Média", "low": "Baixa",
+    "fullscreen": "Tela cheia", "camera": "Câmera acompanha as jogadas", "shake": "Tremor nos impactos",
+    "board": "Tabuleiro", "coordinates": "Coordenadas", "hints": "Mostrar lances possíveis",
+    "grades": "Indicador de lances", "gradesNote": "Mostra se cada lance foi bom ou ruim. Não aparece em rede.",
+    "match": "Partida", "premove": "Lance antecipado", "premoveNote": "Jogue na vez do adversário. O botão direito cancela.",
+    "brilliant": "Destacar lances brilhantes", "brilliantNote": "Só contra o computador.",
+    "autoFlip": "Girar o tabuleiro a cada lance", "autoFlipNote": "Só com dois jogadores.",
+    "language": "Idioma", "game": "Versão do jogo"
+  },
+  "result": {
+    "checkmate": "Xeque-mate.", "stalemate": "Afogamento: não há lance legal.", "repetition": "A mesma posição se repetiu três vezes.",
+    "fifty": "Cinquenta lances sem captura nem avanço de peão.", "material": "Não há peças suficientes para dar mate.",
+    "timeout": "O tempo acabou.", "timeout-material": "O tempo acabou, mas o adversário não tinha como dar mate.",
+    "resign": "Desistência.", "agreement": "Empate de comum acordo.",
+    "whiteWins": "Vitória das brancas. {{reason}}", "blackWins": "Vitória das pretas. {{reason}}",
+    "rematch": "Revanche", "again": "Jogar de novo", "view": "Ver o tabuleiro"
+  },
+  "profile": {
+    "best": "melhor", "wins": "vitórias", "draws": "empates", "losses": "derrotas",
+    "empty": "Jogue uma partida valendo ELO contra o computador para começar seu histórico.",
+    "chart": "ELO ao longo do histórico, de {{from}} a {{to}}",
+    "date": "Data", "opponent": "Adversário", "opponentValue": "{{name}} ({{elo}})",
+    "provisional": "A escala é própria deste jogo. Nas primeiras {{games}} partidas o número muda mais rápido, para achar seu nível.",
+    "scale": "A escala é própria deste jogo e não equivale ao rating FIDE nem ao de sites.",
+    "reset": "Zerar histórico", "resetTitle": "Zerar histórico?", "resetText": "Seu ELO volta a 1000 e todas as partidas registradas são apagadas.", "resetYes": "Zerar"
+  },
+  "promotion": { "title": "Escolha a peça da promoção", "queen": "Dama", "knight": "Cavalo", "rook": "Torre", "bishop": "Bispo" },
+  "grades": {
+    "brilliant": { "name": "Brilhante", "meaning": "Entregou material de propósito e, mesmo assim, é dos mais fortes da posição." },
+    "best": { "name": "Melhor lance", "meaning": "Nada melhor foi encontrado." },
+    "excellent": { "name": "Excelente", "meaning": "Quase tão forte quanto o melhor." },
+    "good": { "name": "Bom", "meaning": "Sólido, mas havia algo um pouco melhor." },
+    "book": { "name": "Lance de abertura", "meaning": "Faz parte de uma abertura conhecida." },
+    "inaccuracy": { "name": "Imprecisão", "meaning": "Deixou escapar um pouco da vantagem." },
+    "mistake": { "name": "Erro", "meaning": "Piorou bastante a posição." },
+    "blunder": { "name": "Erro grave", "meaning": "Pode custar a partida, como entregar a dama ou deixar um mate." }
+  },
+  "manual": {
+    "grades": "Indicador de lances", "gradesOn": "O selo aparece no canto da peça e no histórico. Não aparece em rede.",
+    "gradesOff": "Está desligado. Para usar, ligue em Configurações, no grupo Tabuleiro.",
+    "marks": "Marcas no tabuleiro", "keys": "Mouse e teclado", "close": "Entendi",
+    "mark": {
+      "move": { "name": "Lance possível", "text": "A peça escolhida pode ir para esta casa." },
+      "capture": { "name": "Captura possível", "text": "Há uma peça que você pode tomar." },
+      "last": { "name": "Último lance", "text": "De onde a peça saiu e onde parou." },
+      "premove": { "name": "Lance antecipado", "text": "Entra sozinho assim que o adversário jogar." },
+      "own": { "name": "Seta âmbar", "text": "Plano que você desenhou para uma peça sua. Com dois jogadores, para as brancas." },
+      "rival": { "name": "Seta azul", "text": "Plano que você desenhou para uma peça do adversário. Com dois jogadores, para as pretas." },
+      "ring": { "name": "Círculo", "text": "Casa que você marcou para lembrar." }
+    },
+    "key": {
+      "drag": { "name": "Arrastar com o botão direito", "text": "Desenha uma seta. Repetir apaga." },
+      "right": { "name": "Clicar com o botão direito", "text": "Cancela o lance antecipado ou marca a casa." },
+      "empty": { "name": "Clicar numa casa vazia", "text": "Apaga setas e círculos. Sem nenhum, cancela o lance antecipado." },
+      "ahead": { "name": "Jogar na vez do adversário", "text": "Combina o seu próximo lance." },
+      "undo": { "name": "U", "text": "Desfaz, em partidas que não valem ELO." },
+      "flip": { "name": "F", "text": "Gira o tabuleiro." },
+      "esc": { "name": "Esc", "text": "Pausa ou fecha a janela aberta." },
+      "full": { "name": "F11", "text": "Tela cheia." }
+    }
+  },
+  "lan": {
+    "name": "Seu nome", "games": "Partidas na rede", "byAddress": "Entrar pelo endereço", "address": "Endereço do seu amigo", "join": "Entrar",
+    "searching": "Procurando. A partida do seu amigo aparece aqui assim que ele abrir.", "connecting": "Conectando…",
+    "open": "Abrir partida", "openYes": "Abrir", "unrated": "Partidas em rede não contam para o ELO.",
+    "row": "{{side}}, {{clock}}", "sideRandom": "cores por sorteio", "sideWhite": "você joga de brancas", "sideBlack": "você joga de pretas",
+    "minutes": "{{n}} min", "noClock": "sem relógio", "otherVersion": "versão diferente",
+    "waiting": "Esperando seu amigo", "waitingText": "Ele escolhe \"Jogar em rede\" e entra pela lista. Se a sua partida não aparecer lá, passe um destes endereços:",
+    "noNetwork": "Nenhuma rede encontrada. Conecte o Wi-Fi, o cabo ou a VPN e abra a partida de novo.",
+    "firewall": "Se o Windows perguntar sobre o firewall, permita o acesso nas redes privadas e nas públicas. Sem isso seu amigo não consegue entrar.",
+    "localNetwork": "Rede local", "copy": "Copiar", "copied": "Copiado", "copyFailed": "Não copiou",
+    "blocked": "O Windows não deixou abrir a partida. Feche outras cópias do jogo e tente de novo.",
+    "title": "Partida em rede", "running": "O jogo continua enquanto este menu está aberto.",
+    "offerDraw": "Propor empate", "drawOffered": "Empate já proposto", "acceptDraw": "Aceitar empate", "leave": "Sair da partida",
+    "leaveTitle": "Sair da partida?", "leaveYes": "Sair", "rivalWins": "A vitória fica com {{name}}.",
+    "drawWaiting": "Empate proposto. Esperando resposta.", "drawAsked": "{{name}} propõe empate.", "drawDeclined": "{{name}} recusou o empate.", "accept": "Aceitar", "decline": "Recusar",
+    "lost": "Conexão perdida", "lostText": "O relógio está parado. Tentando falar com {{name}} de novo…",
+    "broken": "Partida interrompida", "brokenText": "Os dois computadores deixaram de concordar sobre a partida. Ninguém venceu. Confiram se a versão do jogo é a mesma.",
+    "youResigned": "Você desistiu.", "rivalLeft": "{{name}} saiu da partida.", "rivalResigned": "{{name}} desistiu.",
+    "gone": "{{name}} não está mais na sala.", "retrying": "Conexão perdida. Tentando de novo…", "rematchWaiting": "Esperando {{name}} aceitar…", "rematchAsked": "{{name}} quer revanche.",
+    "error": {
+      "address": "Esse endereço não parece certo. Ele é assim: 26.12.34.56",
+      "timeout": "Ninguém respondeu. Confira o endereço, se a VPN está conectada nos dois computadores e se o firewall do outro libera o Penumbra.",
+      "refused": "O computador respondeu, mas não há partida aberta nele.",
+      "unreachable": "Não foi possível chegar a esse endereço. Confira se os dois computadores estão na mesma rede.",
+      "silent": "O outro lado não respondeu como o Penumbra responde.",
+      "version": "As versões do jogo são diferentes. Instalem a mesma nos dois computadores.",
+      "busy": "Essa partida já tem dois jogadores.",
+      "gone": "Essa partida não existe mais."
+    }
+  },
+  "update": {
+    "title": "Atualização", "installed": "Instalada", "new": "Nova", "news": "Novidades", "noNews": "Esta versão não trouxe uma lista de novidades.",
+    "version": "Versão {{version}}", "check": "Procurar atualizações",
+    "checking": "Procurando…", "current": "Você já tem a versão mais recente.", "unavailable": "Esta cópia não recebe atualizações automáticas.",
+    "available": "A versão {{version}} está disponível.", "see": "Ver novidades", "update": "Atualizar", "later": "Depois",
+    "note": "O download roda em segundo plano. Você pode continuar jogando.",
+    "downloading": "Baixando a versão {{version}}", "percent": "{{value}}%", "amount": "{{done}} de {{total}} MB", "hide": "Continuar jogando",
+    "ready": "A versão {{version}} está pronta para instalar.", "readyNote": "O jogo fecha, instala e abre de novo sozinho em alguns segundos.", "restart": "Reiniciar e instalar", "readyMatch": "Termine a partida para instalar.",
+    "installing": "Fechando para instalar…", "finished": "Penumbra foi atualizado para a versão {{version}}.", "close": "Fechar", "retry": "Tentar de novo",
+    "error": {
+      "offline": "Não foi possível falar com o servidor de atualizações. Confira sua internet.",
+      "integrity": "O arquivo baixado não passou na verificação de segurança e foi descartado. Nada foi instalado.",
+      "server": "Não há uma versão publicada para baixar no momento.",
+      "install": "O Windows não deixou instalar a atualização. A versão atual continua funcionando.",
+      "other": "A atualização não pôde ser concluída. A versão atual continua funcionando."
+    }
+  }
+}
