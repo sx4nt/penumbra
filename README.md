@@ -1,6 +1,6 @@
 # Penumbra
 
-Chess for Windows. At rest the board is only graphite and bone; color appears when something happens.
+Chess for Windows.
 
 ![A brilliant knight sacrifice lights the board blue, with a badge on the move](docs/images/brilliant.jpg)
 
